@@ -91,12 +91,24 @@ window.KS = window.KS || {};
     const o = $("#ks-out"); if (o) o.onclick = KS.signOut;
   };
 
-  KS.shell = function (active) {
-    const links = [["/", "Overview"], ["/portal", "Client view"], ["/console", "Support console"], ["/operators", "Operators"], ["/knowledge", "Knowledge"], ["/insights", "Insights"]];
-    const a = (h, t) => '<a href="' + h + '"' + (h === active ? ' aria-current="page"' : "") + ">" + t + "</a>";
+  // Customer side: own header, no internal navigation
+  KS.clientShell = function () {
     const nav = document.createElement("header");
     nav.className = "nav";
-    nav.innerHTML = '<div class="in"><a class="brand" href="/" aria-label="Kerma Support home"><img src="' + KS.LOGO + '" alt="Kerma"><span>Support</span></a>' +
+    nav.innerHTML = '<div class="in"><span class="brand"><img src="' + KS.LOGO + '" alt="Kerma"><span>Support Center</span></span><span class="cuser" id="ks-cuser"></span></div>';
+    document.body.prepend(nav);
+    const f = document.createElement("footer");
+    f.innerHTML = '<div class="wrap"><span>© 2026 Kerma Games · Support Center</span><span>Questions about access: your Kerma account manager</span></div>';
+    document.body.append(f);
+    const fav = document.createElement("link"); fav.rel = "icon"; fav.href = KS.MARK; document.head.appendChild(fav);
+  };
+
+  KS.shell = function (active) {
+    const links = [["/", "Overview"], ["/console", "Tickets"], ["/knowledge", "Knowledge"], ["/operators", "Operators"], ["/insights", "Insights"], ["/portal", "Support Center ↗"]];
+    const a = (h, t) => '<a href="' + h + '"' + (h === "/portal" ? ' target="_blank" rel="noopener"' : "") + (h === active ? ' aria-current="page"' : "") + ">" + t + "</a>";
+    const nav = document.createElement("header");
+    nav.className = "nav";
+    nav.innerHTML = '<div class="in"><a class="brand" href="/" aria-label="Kerma Support Team home"><img src="' + KS.LOGO + '" alt="Kerma"><span>Support Team</span></a>' +
       '<nav class="links" aria-label="Main">' + links.map((l) => a(l[0], l[1])).join("") + '<span class="mode" title="Answers are reviewed by Kerma before anything reaches operators"><i></i>Shadow mode</span><span id="ks-user"></span></nav>' +
       '<button class="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span></button></div>';
     const sheet = document.createElement("div");
@@ -107,7 +119,7 @@ window.KS = window.KS || {};
     const b = $(".burger", nav);
     b.onclick = () => { const o = sheet.classList.toggle("open"); b.setAttribute("aria-expanded", o); };
     const f = document.createElement("footer");
-    f.innerHTML = '<div class="wrap"><span>© 2026 Kerma Games · Support</span><span>Shadow mode: round data is read from the back office, never changed. Nothing reaches operators without review.</span></div>';
+    f.innerHTML = '<div class="wrap"><span>© 2026 Kerma Games · Support Team</span><span>Shadow mode: round data is read from the back office, never changed. Nothing reaches operators without review.</span></div>';
     document.body.append(f);
     KS.paintUser();
     if (KS.staff) { const so = document.createElement("a"); so.href = "#"; so.textContent = "Sign out (" + KS.staff.name + ")"; so.onclick = (e) => { e.preventDefault(); KS.signOut(); }; sheet.appendChild(so); }

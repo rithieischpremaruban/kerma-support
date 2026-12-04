@@ -2,15 +2,18 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Support Center · Kerma</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css">
 <style>
-.demo-bar{background:#fff;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--ink2)}
-.demo-bar .in{max-width:880px;margin:0 auto;padding:8px 22px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.demo-bar b{color:var(--ink);font-weight:600}
-.demo-bar .ex{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
-.demo-bar .chip{height:26px;font-size:12px;padding:0 10px}
+.cuser{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink2)}
+.cuser b{color:var(--ink);font-weight:600}
+.demo{position:fixed;left:16px;bottom:16px;z-index:35;font-size:12.5px}
+.demo>button{height:32px;padding:0 13px;border-radius:980px;border:0;background:var(--ink);color:#fff;font-weight:600;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.demo .pop{position:absolute;left:0;bottom:40px;width:280px;background:#fff;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);padding:12px}
+.demo .pop p{margin:0 0 8px;color:var(--ink3);font-size:12px}
+.demo .pop .chips{gap:6px;margin-bottom:10px}
+.demo .pop .chip{height:26px;font-size:12px;padding:0 10px}
 .sc{max-width:880px;margin:0 auto;padding:0 22px}
-.sc-head{padding:34px 0 18px}
+.sc-head{padding:42px 0 22px;text-align:center}
 .sc-head h1{font-size:28px;font-weight:600;letter-spacing:-.022em;margin:0 0 4px}
-.sc-head p{margin:0;color:var(--ink2);font-size:15px}
+.sc-head p{margin:0 auto;color:var(--ink2);font-size:15px;max-width:520px}
 .box{background:#fff;border-radius:var(--r);box-shadow:var(--sh)}
 .conv{padding:6px}
 .conv .chat{background:transparent;height:auto;min-height:0;max-height:min(56vh,560px);padding:14px 12px}
@@ -52,7 +55,7 @@
 .rcard div{display:flex;flex-direction:column}
 .rcard span{color:var(--ink3);font-size:11.5px}.rcard b{font-weight:600}
 .composer textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:640px){.demo-bar .ex{flex-wrap:nowrap;overflow-x:auto;margin-left:0;width:100%;scrollbar-width:none}.sc-head h1{font-size:24px}}
+@media(max-width:640px){.sc-head{padding-top:26px}.sc-head h1{font-size:24px}}
 .steps{list-style:none;margin:0 0 18px;padding:0;display:flex;gap:6px}
 .steps li{flex:1;font-size:12px;color:var(--ink3);padding-top:8px;border-top:3px solid var(--line2)}
 .steps li.on{color:var(--ink);border-color:var(--acc)}
@@ -66,11 +69,10 @@
     <div id="serr" class="alert" role="alert" hidden></div>
   </section>
   <section id="app" hidden>
-    <div class="demo-bar"><div class="in"><span>Demo · viewing as <b id="opname"></b> <span class="muted" id="who"></span></span><button class="btn ghost" id="out" type="button" style="height:26px">Switch</button><span class="ex" id="examples"></span></div></div>
     <div class="sc">
       <div class="sc-head" id="head">
         <h1>Welcome to the Kerma Support Center</h1>
-        <p>Describe the issue in any language, or paste a round ID. We check rounds in Kerma's back office right away.</p>
+        <p>Describe the issue in any language, or paste a round ID. Rounds are checked in Kerma's back office right away.</p>
       </div>
       <div class="box conv">
         <div class="chat" id="chat" aria-live="polite"></div>
@@ -92,6 +94,7 @@
     </div>
   </section>
 </main>
+<div class="demo" id="demo" hidden><button type="button" id="demob" aria-expanded="false">Demo</button><div class="pop" id="demop" hidden><p>Kerma only. Viewing as <b id="opname"></b> <span id="who"></span></p><p>Example messages</p><div class="chips" id="examples"></div><button class="btn sm line" id="out" type="button">Switch operator</button> <a class="btn sm ghost" href="/console">Tickets</a></div></div>
 <div class="scrim" id="scrim"></div>
 <aside class="panel" id="panel" aria-label="Request details" aria-hidden="true">
   <div class="ph"><b id="pref" class="mono" style="font-size:14px"></b><span id="pstate"></span><button class="btn ghost" id="pclose" style="margin-left:auto" aria-label="Close">Close</button></div>
@@ -99,7 +102,7 @@
 </aside>
 <script src="/assets/app.js"></script>
 <script>
-KS.shell("/portal");
+KS.clientShell();
 const $=KS.$, esc=KS.esc;
 let S=null,T=[],filter="open",timer;
 try{const s=JSON.parse(localStorage.getItem("ks_session")||"null");if(s&&s.exp>Date.now())S=s;}catch(e){}
@@ -157,10 +160,12 @@ async function signin(email){
 }
 function render(){
   $("#auth").hidden=!!S;$("#app").hidden=!S;clearInterval(timer);
-  if(!S)return;
+  if(!S){$("#demo").hidden=true;$("#ks-cuser").innerHTML="";return;}
   $("#opname").textContent=S.operator.label;$("#who").textContent=S.user.email;
+  $("#ks-cuser").innerHTML='<b>'+esc(S.operator.label)+'</b><button class="btn ghost" type="button" id="cout">Sign out</button>';$("#cout").onclick=()=>$("#out").click();
+  $("#demo").hidden=false;
   $("#chat").innerHTML="";started(false);
-  $("#examples").innerHTML="";(S.operator.examples||[]).forEach(([l,t])=>{const b=document.createElement("button");b.className="chip";b.type="button";b.textContent=l;b.title=t;b.onclick=()=>ask(t);$("#examples").appendChild(b);});
+  $("#examples").innerHTML="";(S.operator.examples||[]).forEach(([l,t])=>{const b=document.createElement("button");b.className="chip";b.type="button";b.textContent=l;b.title=t;b.onclick=()=>{toggleDemo(false);ask(t)};$("#examples").appendChild(b);});
   load();timer=setInterval(load,30000);
 }
 async function load(){
@@ -209,7 +214,9 @@ $("#inp").addEventListener("input",grow);
 $("#inp").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();ask($("#inp").value)}});
 $("#form").onsubmit=e=>{e.preventDefault();ask($("#inp").value)};
 document.querySelectorAll(".topic").forEach(b=>b.onclick=()=>fill(b.dataset.pre));
-$("#out").onclick=()=>{S=null;try{localStorage.removeItem("ks_session")}catch(e){};render();};
+function toggleDemo(o){$("#demop").hidden=!o;$("#demob").setAttribute("aria-expanded",o);}
+$("#demob").onclick=()=>toggleDemo($("#demop").hidden);
+$("#out").onclick=()=>{toggleDemo(false);S=null;try{localStorage.removeItem("ks_session")}catch(e){};render();};
 document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll("[data-f]").forEach(x=>x.setAttribute("aria-pressed",x===b));draw();});
 async function chooser(){
   const d=await KS.staffApi({action:"ops_list"});
