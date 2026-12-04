@@ -20,6 +20,9 @@ async function run(c) {
   const e = c.expect, fails = [];
   if (e.priority && d.priority !== e.priority) fails.push(`priority ${d.priority}, expected ${e.priority}`);
   if (e.label && d.label !== e.label) fails.push(`label "${d.label}", expected "${e.label}"`);
+  if (e.clarify !== undefined && !!d.clarify !== e.clarify) fails.push(`clarify ${!!d.clarify}, expected ${e.clarify}`);
+  if (e.clarify && d.ticket) fails.push(`opened ticket ${d.ticket} for a vague message`);
+  if (e.suggestions && !(d.suggestions ?? []).length) fails.push("no suggestions");
   if (e.lang && d.lang !== e.lang) fails.push(`lang ${d.lang}, expected ${e.lang}`);
   if (e.contains && !out.includes(e.contains) && !out.includes(e.contains.replace(".", ","))) fails.push(`answer does not contain "${e.contains}"`);
   if (e.not_contains && out.includes(e.not_contains)) fails.push(`answer contains "${e.not_contains}"`);

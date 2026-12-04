@@ -103,3 +103,7 @@ Database changes live in `supabase/migrations/`.
 - Bet limits per operator and currency.
 - Decisions: who re-sends refused wins, automatic retry, compensation policy.
 - Operator login, email and Telegram intake, P1 calls, live refused credits feed.
+
+## Vague messages and suggestions
+
+A greeting or a vague message ("I need help", "ich habe ein problem") gets intent `unclear`: the assistant asks what happened in the operator's language and opens no ticket. The response carries `clarify: true` and up to 3 `suggestions`, shown as tappable chips under the bot message. Answers and the missing round ID reply carry suggestions too. Bot messages show the Kerma mark as avatar.

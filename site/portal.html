@@ -1,6 +1,15 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Client portal · Kerma Support</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css"></head>
+<title>Client portal · Kerma Support</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css">
+<style>
+.brow{display:flex;gap:9px;align-items:flex-end;align-self:flex-start;max-width:92%}
+.brow .msg.bot{max-width:100%}
+.brow .av{flex:none;width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.08);display:grid;place-items:center}
+.brow .av img{width:18px;height:18px}
+.sugg{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 2px 39px}
+.sugg .chip{background:#fff;border:1px solid var(--line);height:auto;min-height:30px;padding:5px 12px;white-space:normal;text-align:left}
+.sugg .chip:hover{border-color:var(--acc);color:var(--acc)}
+</style></head>
 <body>
 <main>
   <section class="wrap glow" id="auth" hidden>
@@ -44,7 +53,9 @@ const $=KS.$, esc=KS.esc;
 let S=null,T=[],filter="open",timer;
 try{const s=JSON.parse(localStorage.getItem("ks_session")||"null");if(s&&s.exp>Date.now())S=s;}catch(e){}
 
-function msg(html,who,meta){const d=document.createElement("div");d.className="msg "+who;d.innerHTML=(who==="bot"?'<span class="who">Kerma Support Assistant</span>':"")+html+(meta?'<div class="meta">'+meta+"</div>":"");$("#chat").appendChild(d);$("#chat").scrollTop=1e7;return d;}
+function msg(html,who,meta){const d=document.createElement("div");d.className="msg "+who;d.innerHTML=(who==="bot"?'<span class="who">Kerma Support</span>':"")+html+(meta?'<div class="meta">'+meta+"</div>":"");if(who==="bot"){const r=document.createElement("div");r.className="brow";r.innerHTML='<span class="av" aria-hidden="true"><img src="'+KS.MARK+'" alt=""></span>';r.appendChild(d);$("#chat").appendChild(r);r.remove=()=>r.parentNode&&r.parentNode.removeChild(r);d.remove=r.remove;}else $("#chat").appendChild(d);$("#chat").scrollTop=1e7;return d;}
+function suggest(list){document.querySelectorAll("#chat .sugg").forEach(x=>x.remove());if(!list||!list.length)return;const w=document.createElement("div");w.className="sugg";list.slice(0,4).forEach(t=>{const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=t;b.onclick=()=>{w.remove();ask(t)};w.appendChild(b)});$("#chat").appendChild(w);$("#chat").scrollTop=1e7;}
+const STARTERS=["A player was not paid for a round","A game does not load for our players","Question about a game: RTP, bet limits, features","We need a configuration change"];
 async function signin(email){
   $("#serr").hidden=true;
   const d=await KS.staffApi({action:"signin",email});
@@ -56,7 +67,7 @@ function render(){
   $("#auth").hidden=!!S;$("#app").hidden=!S;clearInterval(timer);
   if(!S)return;
   $("#opname").textContent=S.operator.label;$("#who").textContent=S.user.email;
-  $("#chat").innerHTML="";msg("Hi, ask me anything about Kerma games, or paste the round ID and I'll check the round in Kerma's back office.","bot");
+  $("#chat").innerHTML="";msg("Hi, I'm Kerma's support assistant. Tell me what happened in your own words, or paste a round ID and I check the round in Kerma's back office right away.","bot");suggest(STARTERS);
   $("#examples").innerHTML="";(S.operator.examples||[]).forEach(([l,t])=>{const b=document.createElement("button");b.className="chip";b.type="button";b.textContent=l;b.onclick=()=>ask(t);$("#examples").appendChild(b);});
   load();timer=setInterval(load,30000);
 }
@@ -74,14 +85,15 @@ function draw(){
 function expire(){S=null;try{localStorage.removeItem("ks_session")}catch(e){};render();$("#serr").textContent="The demo session ended. Pick the operator again.";$("#serr").hidden=false;}
 async function ask(text){
   text=text.trim();if(!text)return;
-  msg(esc(text),"me");$("#inp").value="";grow();
+  suggest(null);msg(esc(text),"me");$("#inp").value="";grow();
   const w=msg('<span class="typing" aria-label="Checking"><i></i><i></i><i></i></span>',"bot");$("#send").disabled=true;
   const d=await KS.api({action:"ask",token:S.token,text});w.remove();
   if(d._status===401){expire();return;}
   if(d.error){msg(esc(d.error),"bot");return;}
-  const meta=[d.ticket?'<a href="#" data-ref="'+esc(d.ticket)+'">'+esc(d.ticket)+"</a>":"",d.priority?KS.prio(d.priority):"",d.status?KS.status(d.status):"",d.proof?"Round history in the ticket":""].filter(Boolean).join(" · ");
+  const meta=[d.ticket&&!d.clarify?'<a href="#" data-ref="'+esc(d.ticket)+'">'+esc(d.ticket)+"</a>":"",d.priority?KS.prio(d.priority):"",d.status?KS.status(d.status):"",d.proof?"Round history in the ticket":""].filter(Boolean).join(" · ");
   const m=msg(esc(d.reply),"bot",meta);const l=m.querySelector("a[data-ref]");if(l)l.onclick=e=>{e.preventDefault();openTicket(l.dataset.ref)};
-  load();
+  suggest(d.suggestions);
+  if(d.ticket)load();
 }
 async function openTicket(ref){
   $("#pref").textContent=ref;$("#pprio").innerHTML="";$("#pbody").innerHTML='<p class="muted">Loading…</p>';show(true);
