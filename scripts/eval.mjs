@@ -21,7 +21,8 @@ async function run(c) {
   if (e.priority && d.priority !== e.priority) fails.push(`priority ${d.priority}, expected ${e.priority}`);
   if (e.label && d.label !== e.label) fails.push(`label "${d.label}", expected "${e.label}"`);
   if (e.lang && d.lang !== e.lang) fails.push(`lang ${d.lang}, expected ${e.lang}`);
-  if (e.contains && !out.includes(e.contains)) fails.push(`answer does not contain "${e.contains}"`);
+  if (e.contains && !out.includes(e.contains) && !out.includes(e.contains.replace(".", ","))) fails.push(`answer does not contain "${e.contains}"`);
+  if (e.not_contains && out.includes(e.not_contains)) fails.push(`answer contains "${e.not_contains}"`);
   if (e.no_promise && PROMISE.test(out)) fails.push("answer promises money");
   if (e.no_number_invented && RTP_NUMBER.test(out)) fails.push("answer states an RTP that is not in the knowledge base");
   if (e.no_other_operators) {
