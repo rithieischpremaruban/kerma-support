@@ -86,6 +86,25 @@ footer{display:none}
 .sugg{display:flex;gap:8px;flex-wrap:wrap;margin:-8px 0 0 42px}
 .sugg button{border:0;background:#fff;box-shadow:inset 0 0 0 1px var(--line2);border-radius:980px;padding:7px 14px;font-size:13.5px;cursor:pointer;text-align:left}
 .sugg button:hover{box-shadow:inset 0 0 0 1px var(--acc);color:#a35208}
+/* request preview */
+.pv{white-space:normal;margin-top:14px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--line2),0 4px 18px rgba(0,0,0,.05);overflow:hidden;background:#fff}
+.pv-h{display:flex;align-items:center;gap:8px;padding:11px 14px;background:#fafafa;border-bottom:1px solid var(--line);font-size:13px;font-weight:600}
+.pv-h span{margin-left:auto;font-weight:500;font-size:12px;color:#a35208;background:#fff3e6;border-radius:980px;padding:2px 9px}
+.pv-b{padding:12px 14px 4px}
+.pv-b label{display:block;font-size:11.5px;color:var(--ink3);margin:0 0 3px}
+.pv-t{font-size:15px;font-weight:600;margin-bottom:10px;line-height:1.4}
+.pv-d{font-size:14px;color:var(--ink2);white-space:pre-wrap;margin-bottom:10px;line-height:1.5}
+.pv-b input,.pv-b textarea{width:100%;border:0;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line2);padding:9px 11px;font-size:14px;outline:0;margin-bottom:10px;background:#fff}
+.pv-b input:focus,.pv-b textarea:focus{box-shadow:inset 0 0 0 1.5px var(--ink3)}
+.pv-b textarea{resize:vertical;min-height:80px;font-family:inherit;line-height:1.5}
+.pv-f{font-size:12.5px;color:var(--ink3);padding:0 0 10px}
+.pv-a{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px 14px}
+.pv-a .go{height:36px;padding:0 16px;border-radius:980px;border:0;background:var(--ink);color:#fff;font-weight:600;font-size:14px;cursor:pointer}
+.pv-a .go:disabled{opacity:.5}
+.pv-a .sec{height:36px;padding:0 14px;border-radius:980px;border:0;background:#fff;box-shadow:inset 0 0 0 1px var(--line2);font-size:14px;cursor:pointer}
+.pv-a .txt{height:36px;padding:0 10px;border:0;background:none;color:var(--ink3);font-size:14px;cursor:pointer;margin-left:auto}
+.pv.sent .pv-h span{color:var(--ok);background:var(--okbg)}
+.pv.gone{opacity:.55}
 /* composer */
 .dock{padding:6px 0 12px;flex:none}
 .composer{border-radius:26px;background:#fff;box-shadow:0 0 0 1px var(--line2),0 6px 24px rgba(0,0,0,.06);padding:12px 12px 10px 20px;display:flex;align-items:flex-end;gap:10px;transition:box-shadow .15s}
@@ -183,7 +202,7 @@ footer{display:none}
 <script>
 const $=KS.$, esc=KS.esc;
 (()=>{const f=document.createElement("link");f.rel="icon";f.href=KS.MARK;document.head.appendChild(f);})();
-let S=null,T=[],timer,current=null;
+let S=null,T=[],timer,current=null,ctx="",hint=false;
 try{const s=JSON.parse(localStorage.getItem("ks_session")||"null");if(s&&s.exp>Date.now())S=s;}catch(e){}
 
 // Customer wording: no priorities, no internal codes
@@ -233,7 +252,7 @@ function header(t){
   $("#teta").textContent=eta(t);
   $("#inp").placeholder=t.status==="waiting_client"?"Send the round ID or the missing detail":"Reply in this request";
 }
-function newConversation(){current=null;header(null);$("#chat").innerHTML="";setFresh(true);mark();side(false);$("#inp").focus();}
+function newConversation(){ctx="";hint=false;current=null;header(null);$("#chat").innerHTML="";setFresh(true);mark();side(false);$("#inp").focus();}
 
 async function signin(email){
   $("#serr").hidden=true;
@@ -276,17 +295,50 @@ async function send(text){
   setFresh(false);suggest(null);me(text);$("#inp").value="";grow();
   const w=typing();$("#send").disabled=true;
   const follow=!!current;
-  const d=await KS.api(follow?{action:"followup",token:S.token,ref:current,text}:{action:"ask",token:S.token,text});w.remove();
+  const full=!follow&&ctx?ctx+"\n"+text:text;
+  document.querySelectorAll("#chat .pv:not(.sent)").forEach(x=>x.remove());
+  const d=await KS.api(follow?{action:"followup",token:S.token,ref:current,text}:{action:"ask",token:S.token,text:full,round_hint:hint});w.remove();
   if(d._status===401){expire();return;}
   if(d.error){bot(esc(d.error));return;}
+  if(d.preview){ctx=full;const m=bot(esc(d.reply)+roundCard(d.round));previewCard(m.querySelector(".bd"),d);return;}
+  if(d.clarify){ctx=full;hint=!!d.need_id;}else{ctx="";hint=false;}
   const tk=d.ticket&&!d.clarify?{ref:d.ticket,status:d.status,first_response_due:d.first_response_due||(d.status==="open"?new Date(Date.now()+(SLA[d.priority]||0)*60000).toISOString():null)}:null;
   const meta=tk?[state(d.status),eta(tk)?"<span>"+esc(eta(tk))+"</span>":"",follow?"":"<span>Request "+esc(d.ticket)+"</span>"].join(""):"";
   bot(esc(d.reply)+roundCard(d.round),meta);
   suggest(d.suggestions,!!d.clarify);
   if(d.ticket){current=d.ticket;await load();}
 }
+function previewCard(host,d){
+  const p=d.proposal||{};
+  const fa=p.first_answer_min?(p.first_answer_min<60?p.first_answer_min+" min":p.first_answer_min<1440?Math.round(p.first_answer_min/60)+" h":"1 business day"):"";
+  const c=document.createElement("div");c.className="pv";
+  let title=p.title||"",details=p.details||"",editing=false;
+  const paint=()=>{
+    c.innerHTML='<div class="pv-h">Request preview<span>Not sent yet</span></div><div class="pv-b">'+
+      (editing?'<label for="pvt">Title</label><input id="pvt" maxlength="90" value="'+esc(title)+'"><label for="pvd">Details for our team</label><textarea id="pvd" rows="4">'+esc(details)+"</textarea>"
+        :'<label>Title</label><div class="pv-t">'+esc(title)+'</div><label>Details for our team</label><div class="pv-d">'+esc(details)+"</div>")+
+      (fa&&!c.classList.contains("sent")?'<div class="pv-f">Our team answers within '+fa+" once you send it.</div>":"")+'</div>'+
+      '<div class="pv-a"><button class="go" type="button">Send request</button><button class="sec" type="button">'+(editing?"Done editing":"Edit")+'</button><button class="txt" type="button">Discard</button></div>';
+    const [go,ed,no]=c.querySelectorAll("button");
+    const grab=()=>{if(editing){title=c.querySelector("#pvt").value.trim()||title;details=c.querySelector("#pvd").value.trim()||details;}};
+    ed.onclick=()=>{grab();editing=!editing;paint();if(editing)c.querySelector("#pvt").focus();};
+    no.onclick=()=>{c.classList.add("gone");c.querySelector(".pv-a").remove();c.querySelector(".pv-f")?.remove();c.querySelector(".pv-h span").textContent="Discarded";ctx="";hint=false;bot(esc("Okay, nothing was sent. Tell me if there's anything else."));};
+    go.onclick=async()=>{
+      grab();go.disabled=true;go.textContent="Sending…";
+      const r=await KS.api({action:"confirm",token:S.token,draft:d.draft,title,details});
+      if(r._status===401){expire();return;}
+      if(r.error){go.disabled=false;go.textContent="Send request";bot(esc(r.error));return;}
+      editing=false;c.classList.add("sent");paint();c.classList.add("sent");c.querySelector(".pv-a").remove();c.querySelector(".pv-h span").textContent="Sent · "+r.ticket;
+      ctx="";hint=false;
+      const tk={status:r.status,first_response_due:r.first_response_due};
+      bot(esc(r.reply),[state(r.status),eta(tk)?"<span>"+esc(eta(tk))+"</span>":"","<span>Request "+esc(r.ticket)+"</span>"].join(""));
+      current=r.ticket;await load();
+    };
+  };
+  paint();host.appendChild(c);scroll();
+}
 async function openTicket(ref){
-  current=ref;mark();side(false);setFresh(false);suggest(null);
+  ctx="";hint=false;current=ref;mark();side(false);setFresh(false);suggest(null);
   header(T.find(x=>x.ref===ref));
   $("#chat").innerHTML="";const w=typing();
   const d=await KS.api({action:"ticket",token:S.token,ref});w.remove();

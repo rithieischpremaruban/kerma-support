@@ -305,7 +305,7 @@ Deno.serve(async (req) => {
       const op = u.support_operators as unknown as { key: string; label: string; wallets: string[] };
       return json({ token: await sign({ email, op: op.key, exp: Date.now() + 12 * 3600000 }), user: { email, name: u.name }, operator: op });
     }
-    if (a === "ask" || a === "mytickets" || a === "ticket" || a === "eval" || a === "followup") {
+    if (a === "ask" || a === "mytickets" || a === "ticket" || a === "eval" || a === "followup" || a === "confirm") {
       const dry = a === "eval";
       let s = await verify(body.token);
       if (dry) {
@@ -324,7 +324,7 @@ Deno.serve(async (req) => {
         const { data } = await db.from("support_tickets").select("id, ref, round_id, priority, status, label, question, created_at, updated_at, first_response_due").eq("operator_key", s.op).order("created_at", { ascending: false }).limit(50);
         const ids = (data ?? []).map((t) => t.id);
         const { data: cev } = ids.length ? await db.from("support_ticket_events").select("ticket_id, detail").in("ticket_id", ids).eq("event", "created") : { data: [] };
-        const asked = new Map((cev ?? []).map((e) => [e.ticket_id, String((e.detail as { text?: string })?.text ?? "")]));
+        const asked = new Map((cev ?? []).map((e) => { const d = (e.detail ?? {}) as { text?: string; title?: string }; return [e.ticket_id, String(d.title || String(d.text ?? "").split("\n")[0] || "")]; }));
         return json({ tickets: (data ?? []).map((t) => ({ ...t, id: undefined, question: undefined, title: (asked.get(t.id) || t.question || t.label || "Request").replace(/\s+/g, " ").trim().slice(0, 90) })) });
       }
       if (a === "ticket") {
@@ -369,7 +369,7 @@ Deno.serve(async (req) => {
           }
           if (round) {
             const v = await classify(round);
-            v.reply = await say(v.reply, flang);
+            v.reply = await say(v.reply.replace("I've opened a request for you. ", "I've added this to your request. "), flang);
             const status = v.close ? "closed" : "open";
             const due = !v.close && SLA_MIN[v.priority] ? new Date(Date.now() + SLA_MIN[v.priority] * 60000).toISOString() : null;
             const upd = { round_id: id, kind: v.kind, priority: v.priority, status, label: v.label, reply: v.reply, internal: v.internal ?? null, owed: v.owed ?? null, currency: v.currency ?? null, incident_key: v.incident ?? null, data_source: source, first_response_due: due, first_response_at: null, sla_alerted_at: null, closed_at: v.close ? now : null, updated_at: now };
@@ -388,6 +388,22 @@ Deno.serve(async (req) => {
         await slack(`:speech_balloon: ${t.ref} · ${op.label} added a message${t.status === "closed" ? " (request reopened)" : ""}\n> ${ftext.slice(0, 300).replace(/\n/g, " ")}\n<${SITE}/console?t=${t.ref}|Open in the support console>`);
         return json({ ticket: t.ref, priority: prio, status: "open", label: t.label, reply, first_response_due: due });
       }
+      if (a === "confirm") {
+        const p = await verify(body.draft) as unknown as { kind?: string; owner?: string; row?: Record<string, unknown>; detail?: Record<string, unknown> } | null;
+        if (!p || p.kind !== "draft" || p.owner !== s.op || !p.row) return json({ error: "This preview expired. Please send your message again." }, 400);
+        const title = String(body.title ?? "").replace(/\s+/g, " ").trim().slice(0, 90);
+        const details = String(body.details ?? "").trim().slice(0, 2000);
+        const row: Record<string, unknown> = { ...p.row, user_email: s.email };
+        if ("question" in row && details) row.question = details;
+        const detail = { ...(p.detail ?? {}), text: details || String(p.detail?.text ?? ""), title: title || null, confirmed: true };
+        const tk = await openTicket(row, s.email, detail);
+        await slack(ticketText(tk.ref, row, op.label));
+        const { data: rr } = row.round_id ? await db.from("support_rounds_cache").select("game, brand, status, tx").eq("round_id", String(row.round_id)).maybeSingle() : { data: null };
+        const mins = SLA_MIN[String(row.priority)];
+        const when = !mins ? "here" : mins < 60 ? `here within ${mins} minutes` : mins < 1440 ? `here within ${mins / 60} hour${mins === 60 ? "" : "s"}` : "here by the next business day";
+        const done = await say(`Sent. Request ${tk.ref} is with our team, and they answer ${when}. You can add details below at any time.`, String(p.detail?.lang ?? "") || undefined);
+        return json({ ticket: tk.ref, priority: row.priority, status: row.status, label: row.label, reply: done, round: rr, first_response_due: SLA_MIN[String(row.priority)] && row.status === "open" ? new Date(Date.now() + SLA_MIN[String(row.priority)] * 60000).toISOString() : null });
+      }
       const me = s;
       const open = async (row: Record<string, unknown>, detail: unknown) => dry ? { id: 0, ref: "EVAL" } : await openTicket(row, me.email, detail);
       const note = async (ref: string, row: Record<string, unknown>) => { if (!dry) await slack(ticketText(ref, row, op.label)); };
@@ -396,9 +412,18 @@ Deno.serve(async (req) => {
       const read = await understand(text, op.label);
       const lang = read?.lang;
       const old = !m ? text.match(OLD_ROUND) : null;
+      // A request that needs a person is shown to the operator first: they check or edit it and send it themselves
+      const askFirst = (row: Record<string, unknown>) => !dry && row.status !== "closed";
+      const preview = async (row: Record<string, unknown>, detail: Record<string, unknown>, previewEn: string, extra: Record<string, unknown> = {}) => {
+        const prio = String(row.priority);
+        const draft = await sign({ kind: "draft", owner: s.op, row, detail, exp: Date.now() + 30 * 60000 });
+        return json({ lang, preview: true, draft, reply: await say(previewEn, lang), proposal: { title: text.split("\n")[0].replace(/\s+/g, " ").trim().slice(0, 90), details: text, first_answer_min: SLA_MIN[prio] ?? null, waiting: row.status === "waiting_client" }, ...extra });
+      };
+      const PREP = " I've prepared a request for our team below. Check it, edit it if needed, and send it.";
       if (old) {
         const reply = await say(`Thanks, I have round ${old[0]}. It is from Kerma's platform before October 2026, so a Kerma engineer looks it up by hand and answers here with the round history. You don't need to do anything else.`, lang);
         const row = { operator_key: s.op, user_email: s.email, round_id: old[0], kind: "manual_check", priority: "P3", status: "open", label: "Old round, needs a manual check", reply, internal: "Round ID from the platform before RGS V2 (Oct 2026). Look it up in the old records, read only.", data_source: "operator report" };
+        if (askFirst(row)) return preview(row, { text }, `Round ${old[0]} is from Kerma's platform before October 2026, so a Kerma engineer has to look it up by hand.` + PREP);
         const tk = await open(row, { text });
         await note(tk.ref, row);
         return json({ lang, ticket: tk.ref, priority: "P3", status: "open", label: row.label, reply });
@@ -414,6 +439,7 @@ Deno.serve(async (req) => {
         const ok = sure && !review;
         const reply = ok ? String(read.answer) : await say(sure ? "Thanks for your question. A Kerma colleague checks the answer and replies here shortly." : "Thanks for your question. A Kerma colleague answers it here, by the next business day at the latest.", lang);
         const row = { operator_key: s.op, user_email: s.email, kind: ok ? "faq" : sure ? "faq_draft" : "question", priority: ok ? "AUTO" : "P4", status: ok ? "closed" : "open", label: ok ? "Answered from the knowledge base" : sure ? "Answer ready for review" : "Question for the team", reply, draft: ok ? null : read.answer, question: text, internal: (ok ? "Answered by the assistant from: " : sure ? "Draft from the knowledge base, check and send. Entries: " : "The knowledge base does not fully cover this; the draft is a starting point. Entries: ") + (read.sources.join(", ") || "none") + (lang && lang !== "en" ? ` | Language: ${lang}` : ""), data_source: "knowledge base" };
+        if (askFirst(row)) return preview(row, { text, lang }, (read.intent === "other" ? "A person at Kerma has to handle this." : "A Kerma colleague needs to answer this.") + PREP, { suggestions: sug });
         const tk = await open(row, { text, lang });
         await note(tk.ref, row);
         return json({ lang, ticket: tk.ref, priority: row.priority, status: row.status, label: row.label, reply, suggestions: sug, ...(dry ? { draft: row.draft, sources: read.sources } : {}) });
@@ -421,6 +447,7 @@ Deno.serve(async (req) => {
       if (!m && !read && (Deno.env.get("ANTHROPIC_API_KEY") ?? "").trim()) {
         const reply = "Thanks for your message. A Kerma colleague reads it and answers here, by the next business day at the latest. If this is about a player's round, add the round ID.";
         const row = { operator_key: s.op, user_email: s.email, kind: "question", priority: "P4", status: "open", label: "Question for the team", reply, question: text, internal: "The assistant could not read this message (AI call failed); a person answers.", data_source: "operator report" };
+        if (askFirst(row)) return preview(row, { text }, "A Kerma colleague needs to read this." + PREP);
         const tk = await open(row, { text });
         await note(tk.ref, row);
         return json({ lang, ticket: tk.ref, priority: "P4", status: "open", label: row.label, reply });
@@ -428,9 +455,19 @@ Deno.serve(async (req) => {
       if (!m && read && read.intent === "incident") {
         const reply = await say("Thanks, this may affect several players, so a Kerma engineer checks it now. First answer within 1 hour. If you have the game, the brand, the time it started in UTC or a round ID, send it here.", lang);
         const row = { operator_key: s.op, user_email: s.email, kind: "incident", priority: "P2", status: "open", label: "Possible outage, needs a check", reply, internal: "Reported as affecting several players. Check the game and other operators; raise to P1 with a call if bets fail on a live game." + (lang && lang !== "en" ? ` | Language: ${lang}` : ""), data_source: "operator report" };
+        if (askFirst(row)) return preview(row, { text, lang }, "This may affect several players, so a Kerma engineer should check it right away. I've prepared an urgent request below. Add the game, the brand and the time it started in UTC if you have them, then send it.");
         const tk = await open(row, { text, lang });
         await note(tk.ref, row);
         return json({ lang, ticket: tk.ref, priority: "P2", status: "open", label: row.label, reply });
+      }
+      if (!m && !dry && body.round_hint === true) {
+        const reply = await say("Thanks. A Kerma engineer searches the round by player and time in the back office and answers here.", lang);
+        const row = { operator_key: s.op, user_email: s.email, kind: "manual_check", priority: "P3", status: "open", label: "Find the round by player and time", reply, internal: "No round ID. The operator gave player and time details; search the round by player in the back office, read only.", data_source: "operator report" };
+        return preview(row, { text }, "Without a round ID a Kerma engineer has to search by player and time." + PREP);
+      }
+      if (!m && !dry) {
+        const reply = await say("To check this I need the round ID from your back office (36 characters). If you don't have it, send the player ID and the time of the round in UTC.", lang);
+        return json({ lang, clarify: true, need_id: true, label: "Waiting for a round ID", priority: "P4", reply, suggestions: [await say("Where do I find the round ID?", lang)] });
       }
       if (!m) {
         const reply = await say("To check this I need the round ID from your back office (36 characters), plus the player ID and the time in UTC. We continue as soon as you send it.", lang);
@@ -450,6 +487,7 @@ Deno.serve(async (req) => {
       if (!round) {
         const reply = await say(`Thanks, I have round ${id}. A Kerma engineer checks it in the back office and answers here with the round history. You don't need to do anything else.`, lang);
         const row = { operator_key: s.op, user_email: s.email, round_id: id, kind: "manual_check", priority: "P3", status: "open", label: "Round needs a manual check", reply, internal: "Live back office lookup unavailable (" + source + "). Check the round by hand in the back office, read only.", data_source: source };
+        if (askFirst(row)) return preview(row, { text, source }, `I have round ${id.slice(0, 8)}, but I can't read it automatically right now, so a Kerma engineer checks it by hand.` + PREP);
         const tk = await open(row, { text, source });
         await note(tk.ref, row);
         return json({ lang, ticket: tk.ref, priority: "P3", status: "open", label: row.label, reply, source });
@@ -459,8 +497,13 @@ Deno.serve(async (req) => {
         return json({ lang, label: "Round belongs to another wallet", priority: "AUTO", reply: await say("This round does not belong to your account, so I can't share its details. If you think that is wrong, your account manager can check your access.", lang) });
       }
       const v = await classify(round);
+      const en = v.reply;
       v.reply = await say(v.reply, lang);
       const row = { operator_key: s.op, user_email: s.email, round_id: id, kind: v.kind, priority: v.priority, status: v.close ? "closed" : "open", label: v.label, reply: v.reply, internal: v.internal ?? null, owed: v.owed ?? null, currency: v.currency ?? null, incident_key: v.incident ?? null, data_source: source };
+      if (askFirst(row)) {
+        const pv = v.kind === "win_refused" ? en.replace(/ I've opened a request for you\. Our team answers within ([^.]+) on how the credit is settled\./, " Our team decides how the credit is settled and answers within $1 once you send the request.") + PREP : en + PREP;
+        return preview(row, { text, source }, pv, { round: { game: round.game, status: round.status, brand: round.brand, tx: round.tx } });
+      }
       const tk = await open(row, { text, source });
       await note(tk.ref, row);
       return json({ lang, ticket: tk.ref, priority: v.priority, status: row.status, label: v.label, reply: v.reply, proof: v.close && v.kind !== "failed", source, round: { game: round.game, status: round.status, brand: round.brand, tx: round.tx } });
