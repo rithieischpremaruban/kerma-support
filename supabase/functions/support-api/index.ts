@@ -28,12 +28,12 @@ async function verify(token: unknown): Promise<{ email: string; op: string; exp:
   if (b64(await crypto.subtle.sign("HMAC", await keyP, enc.encode(body))) !== sig) return null;
   try { const p = JSON.parse(atob(body.replace(/-/g, "+").replace(/_/g, "/"))); return p.exp > Date.now() ? p : null; } catch { return null; }
 }
-async function staff(req: Request): Promise<{ email: string; name: string } | null> {
+async function staff(req: Request): Promise<{ email: string; name: string; role: string } | null> {
   const tok = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   const p = await verify(tok) as unknown as { email: string; staff?: boolean } | null;
   if (!p || !p.staff) return null;
-  const { data } = await db.from("support_staff").select("email, name, active").eq("email", p.email).maybeSingle();
-  return data && data.active ? { email: data.email, name: data.name || data.email } : null;
+  const { data } = await db.from("support_staff").select("email, name, role, active").eq("email", p.email).maybeSingle();
+  return data && data.active ? { email: data.email, name: data.name || data.email, role: data.role || "agent" } : null;
 }
 async function domainOk(email: string) {
   const { data } = await db.from("support_settings").select("value").eq("key", "staff_domains").maybeSingle();
@@ -328,6 +328,36 @@ Deno.serve(async (req) => {
       const tk = await openTicket(row, s.email, { text, source });
       await slack(ticketText(tk.ref, row, op.label));
       return json({ ticket: tk.ref, priority: v.priority, status: row.status, label: v.label, reply: v.reply, proof: v.close && v.kind !== "failed", source, round: { game: round.game, status: round.status, brand: round.brand, tx: round.tx } });
+    }
+    if (a === "ops_list" || a === "ops_save" || a === "user_save") {
+      const me = await staff(req);
+      if (!me) return json({ error: "Kerma team sign in needed." }, 401);
+      if (a === "ops_list") {
+        const { data: ops } = await db.from("support_operators").select("key, label, wallets, created_at").order("label");
+        const { data: users } = await db.from("support_users").select("email, operator_key, name, active, created_at").order("email");
+        return json({ operators: ops ?? [], users: users ?? [], canEdit: me.role === "admin" });
+      }
+      if (me.role !== "admin") return json({ error: "Only Kerma admins can change operators." }, 403);
+      if (a === "ops_save") {
+        const o = (body.operator ?? {}) as Record<string, unknown>;
+        const key = String(o.key ?? "").trim().toLowerCase().replace(/[^a-z0-9_.-]/g, "");
+        const label = String(o.label ?? "").trim().slice(0, 80);
+        const wallets = (Array.isArray(o.wallets) ? o.wallets : String(o.wallets ?? "").split(",")).map((w) => String(w).trim().toLowerCase()).filter((w) => /^[a-z0-9_.-]+$/.test(w)).slice(0, 30);
+        if (!key || !label || !wallets.length) return json({ error: "Key, name and at least one wallet are needed." }, 400);
+        const { error } = await db.from("support_operators").upsert({ key, label, wallets }, { onConflict: "key" });
+        if (error) throw new Error(error.message);
+        await slack(`:office: Operator ${label} (${key}) saved by ${me.name} · wallets: ${wallets.join(", ")}`);
+        return json({ ok: true, key });
+      }
+      const u = (body.user ?? {}) as Record<string, unknown>;
+      const email = String(u.email ?? "").trim().toLowerCase(), opKey = String(u.operator_key ?? "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !opKey) return json({ error: "A valid email and an operator are needed." }, 400);
+      const { data: op } = await db.from("support_operators").select("key, label").eq("key", opKey).maybeSingle();
+      if (!op) return json({ error: "Operator not found." }, 404);
+      const { error } = await db.from("support_users").upsert({ email, operator_key: opKey, name: String(u.name ?? "").trim().slice(0, 80) || null, active: u.active !== false }, { onConflict: "email" });
+      if (error) throw new Error(error.message);
+      await slack(`:bust_in_silhouette: ${email} ${u.active === false ? "switched off" : "may open tickets"} for ${op.label} · by ${me.name}`);
+      return json({ ok: true });
     }
     if (a === "kb_list" || a === "kb_save") {
       const me = await staff(req);

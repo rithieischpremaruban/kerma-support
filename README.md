@@ -8,7 +8,7 @@ Live: https://kerma-support.vercel.app (Kerma team only, one time code by email)
 
 | Folder | What | Hosted on |
 | --- | --- | --- |
-| `site/` | Static site: overview, client portal, support console, knowledge, insights | Vercel project `kerma-support` |
+| `site/` | Static site: overview, client portal, support console, operators, knowledge, insights | Vercel project `kerma-support` |
 | `supabase/functions/support-api/` | The whole backend in one edge function | Supabase project `kerma-support` (iuaugijqqnzfsrjebdxh), function `support-api`, JWT verification off (own tokens) |
 | `supabase/eval/cases.json` | Test set for the assistant (24 cases, EN, ES, PT) | run from the browser against the live API |
 
@@ -54,7 +54,7 @@ Never commit secrets to this repository.
 
 - `support_staff`: Kerma team members (email, name, role, active). Anyone on a `staff_domains` domain is added on first sign in. Set `active = false` to lock someone out.
 - `support_login_codes`: hashed one time codes, 10 minutes, 5 attempts, 3 codes per 15 minutes.
-- `support_operators`, `support_users`: operators with their wallets, and the people allowed to open tickets for them (demo data today).
+- `support_operators`, `support_users`: operators with their wallets, and the people allowed to open tickets for them. Managed on the Operators page (`/operators`): every Kerma user can view, only `admin` in `support_staff` can create operators, edit wallets and switch people on or off. The client portal demo lists every operator with an active person.
 - `support_tickets`, `support_ticket_events`: tickets (ref `KS-00001`), status, priority, SLA, draft, question, and the full history.
 - `support_rounds_cache`: rounds read from the back office (snapshot of 3 Dec 2026 until live access exists).
 - `support_refused_credits`: refused credits used to detect wallet incidents.
@@ -78,4 +78,3 @@ supabase functions deploy support-api --project-ref iuaugijqqnzfsrjebdxh --no-ve
 - Summary of RTP and max win per game from the math team.
 - Bet limits per operator and currency.
 - Decisions: who re-sends refused wins, automatic retry, compensation policy.
-- Console page to manage operators and the people allowed to open tickets.

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Operators · Kerma Support</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css"></head>
+<body>
+<main class="wrap glow">
+  <div class="page-head" style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
+    <div><span class="eyebrow">Operators · Kerma only</span><h1>Who may open tickets</h1><p>Each operator has its wallets. Only rounds on these wallets are shown to the operator, and only the people listed here can ask.</p></div>
+    <div style="display:flex;gap:8px;align-items:center"><button class="btn sm dark" id="newop" hidden>New operator</button></div>
+  </div>
+  <div id="ro" class="note" hidden>You can view operators. Only Kerma admins can change them.</div>
+  <div class="grid g2" id="ops" style="margin-top:6px"><div class="empty">Loading…</div></div>
+</main>
+<div class="scrim" id="scrim"></div>
+<aside class="panel" id="panel" aria-label="Operator" aria-hidden="true">
+  <div class="ph"><b id="ptitle" style="font-size:14px">Operator</b><button class="btn ghost" id="pclose" style="margin-left:auto">Close</button></div>
+  <div class="pb" id="pbody"></div>
+</aside>
+<script src="/assets/app.js"></script>
+<script>
+KS.shell("/operators");
+const $=KS.$,esc=KS.esc;
+let O=[],U=[],canEdit=false;
+async function load(){
+  const d=await KS.staffApi({action:"ops_list"});
+  if(d.error){$("#ops").innerHTML='<div class="alert">'+esc(d.error)+"</div>";return;}
+  O=d.operators||[];U=d.users||[];canEdit=!!d.canEdit;$("#newop").hidden=!canEdit;$("#ro").hidden=canEdit;draw();
+}
+function draw(){
+  $("#ops").innerHTML=O.length?O.map(o=>{const us=U.filter(u=>u.operator_key===o.key);return '<button class="card" data-k="'+esc(o.key)+'" style="text-align:left;border:0;cursor:pointer;font:inherit"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h3>'+esc(o.label)+'</h3><span class="mono muted">'+esc(o.key)+'</span></div><p class="small">Wallets: '+esc((o.wallets||[]).join(", "))+'</p><p class="small" style="margin-top:8px">'+us.filter(u=>u.active).length+" people can open tickets"+(us.some(u=>!u.active)?" · "+us.filter(u=>!u.active).length+" switched off":"")+"</p></button>"}).join(""):'<div class="empty"><b>No operators yet</b>Add the first one.</div>';
+  document.querySelectorAll("#ops [data-k]").forEach(b=>b.onclick=()=>open(O.find(o=>o.key===b.dataset.k)));
+}
+function open(o){
+  const isNew=!o;o=o||{key:"",label:"",wallets:[]};const us=U.filter(u=>u.operator_key===o.key);const dis=canEdit?"":" disabled";
+  $("#ptitle").textContent=isNew?"New operator":o.label;
+  $("#pbody").innerHTML='<label class="lbl" for="okey">Key</label><input id="okey" class="inp mono" value="'+esc(o.key)+'" placeholder="e.g. gogoroyal"'+(isNew?dis:" disabled")+'>'+
+   '<label class="lbl" for="olabel" style="margin-top:12px">Name</label><input id="olabel" class="inp" value="'+esc(o.label)+'" placeholder="e.g. GogoRoyal"'+dis+'>'+
+   '<label class="lbl" for="owal" style="margin-top:12px">Wallets, comma separated, exactly as in the back office</label><input id="owal" class="inp mono" value="'+esc((o.wallets||[]).join(", "))+'" placeholder="e.g. gogoroyal"'+dis+'>'+
+   (canEdit?'<div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn dark" id="osave">'+(isNew?"Create operator":"Save operator")+"</button></div>":"")+
+   (isNew?"":'<h3 style="margin:26px 0 10px;font-size:15px">People who may open tickets</h3><div class="list">'+(us.length?us.map(u=>'<div class="row" style="cursor:default"><span>'+KS.status(u.active?"open":"closed").replace(/>open</,">active<").replace(/>closed</,">off<")+'</span><span><div class="t1">'+esc(u.name||u.email)+'</div><div class="t2">'+esc(u.email)+"</div></span><span>"+(canEdit?'<button class="btn sm line" data-u="'+esc(u.email)+'" data-a="'+(u.active?"0":"1")+'">'+(u.active?"Switch off":"Switch on")+"</button>":"")+"</span></div>").join(""):'<div class="empty">Nobody yet.</div>')+"</div>"+
+    (canEdit?'<div class="grid g2" style="gap:10px;margin-top:14px"><div><label class="lbl" for="uemail">Email</label><input id="uemail" class="inp" placeholder="support@operator.com"></div><div><label class="lbl" for="uname">Name</label><input id="uname" class="inp" placeholder="Optional"></div></div><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn line" id="uadd">Add person</button></div>':""));
+  if(canEdit){
+    $("#osave").onclick=async()=>{const b=$("#osave");b.disabled=true;const d=await KS.staffApi({action:"ops_save",operator:{key:$("#okey").value,label:$("#olabel").value,wallets:$("#owal").value}});b.disabled=false;if(d.error){KS.toast(d.error);return;}KS.toast("Saved");await load();open(O.find(x=>x.key===d.key));};
+    if(!isNew){
+      $("#uadd").onclick=async()=>{const b=$("#uadd");b.disabled=true;const d=await KS.staffApi({action:"user_save",user:{email:$("#uemail").value,name:$("#uname").value,operator_key:o.key,active:true}});b.disabled=false;if(d.error){KS.toast(d.error);return;}KS.toast("Added");await load();open(O.find(x=>x.key===o.key));};
+      document.querySelectorAll("#pbody [data-u]").forEach(b=>b.onclick=async()=>{const u=U.find(x=>x.email===b.dataset.u);const d=await KS.staffApi({action:"user_save",user:{email:u.email,name:u.name,operator_key:o.key,active:b.dataset.a==="1"}});if(d.error){KS.toast(d.error);return;}KS.toast("Saved");await load();open(O.find(x=>x.key===o.key));});
+    }
+  }
+  show(true);
+}
+function show(o){$("#panel").classList.toggle("open",o);$("#scrim").classList.toggle("open",o);$("#panel").setAttribute("aria-hidden",!o);}
+$("#newop").onclick=()=>open(null);
+$("#pclose").onclick=()=>show(false);$("#scrim").onclick=()=>show(false);document.addEventListener("keydown",e=>{if(e.key==="Escape")show(false)});
+KS.gate(load);
+</script>
+</body></html>
