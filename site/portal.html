@@ -4,56 +4,75 @@
 <style>
 body{background:#fff}
 footer{display:none}
-.shell{display:grid;grid-template-columns:272px 1fr;height:100vh;height:100dvh}
+.shell{display:grid;grid-template-columns:268px 1fr;height:100vh;height:100dvh;transition:grid-template-columns .2s ease}
+.shell.collapsed{grid-template-columns:0 1fr}
+.shell.collapsed .side{visibility:hidden}
+.ico{background:none;border:0;width:34px;height:34px;border-radius:9px;cursor:pointer;display:grid;place-items:center;color:var(--ink2);flex:none}
+.ico:hover{background:rgba(0,0,0,.05);color:var(--ink)}
+.ico svg{width:19px;height:19px}
 /* sidebar */
-.side{background:#f7f7f8;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-.side-top{display:flex;align-items:center;gap:10px;padding:16px 16px 10px}
-.side-top img{height:17px;display:block}
-.side-top span{font-size:13px;color:var(--ink2);padding-left:10px;border-left:1px solid var(--line2)}
-.side-x{display:none;margin-left:auto;background:none;border:0;font-size:22px;line-height:1;color:var(--ink2);cursor:pointer}
-.newreq{margin:8px 12px 14px;display:flex;align-items:center;gap:10px;height:40px;padding:0 14px;border-radius:12px;border:0;background:#fff;box-shadow:inset 0 0 0 1px var(--line2);font-weight:600;font-size:14px;cursor:pointer;text-align:left}
-.newreq:hover{box-shadow:inset 0 0 0 1px var(--ink3)}
-.newreq i{font-style:normal;font-size:18px;line-height:1;color:var(--acc)}
-.side-label{font-size:11.5px;font-weight:600;color:var(--ink3);padding:4px 20px 6px;text-transform:uppercase;letter-spacing:.04em}
-.reqs{flex:1;overflow:auto;padding:0 8px 8px;min-height:0}
-.req{display:grid;grid-template-columns:10px 1fr;gap:2px 10px;width:100%;text-align:left;background:none;border:0;border-radius:10px;padding:9px 10px;cursor:pointer;color:inherit}
-.req:hover{background:rgba(0,0,0,.04)}
-.req[aria-current=true]{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.06)}
-.req .dot{width:8px;height:8px;border-radius:50%;margin-top:6px;background:var(--ink3)}
-.dot.s-open{background:var(--acc)}.dot.s-waiting_client{background:#7b5cd6}.dot.s-closed{background:var(--ok)}
-.req .t1{font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.req .t2{grid-column:2;font-size:12px;color:var(--ink3)}
-.side-empty{font-size:13px;color:var(--ink3);padding:6px 20px}
-.side-foot{border-top:1px solid var(--line);padding:12px 14px;display:flex;align-items:center;gap:10px}
-.side-foot .ini{width:32px;height:32px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:600;font-size:13px;flex:none}
+.side{background:#f9f9f9;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+.side-top{display:flex;align-items:center;gap:8px;padding:12px 10px 8px 16px}
+.side-top img{height:16px;display:block}
+.side-top span{font-size:12.5px;color:var(--ink2);padding-left:9px;border-left:1px solid var(--line2);white-space:nowrap}
+.side-top .ico{margin-left:auto}
+.newreq{margin:6px 10px 8px;display:flex;align-items:center;gap:10px;height:38px;padding:0 10px;border-radius:10px;border:0;background:none;font-weight:600;font-size:14px;cursor:pointer;text-align:left;color:var(--ink)}
+.newreq:hover{background:rgba(0,0,0,.05)}
+.newreq b{width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:15px;line-height:1}
+.find{margin:0 10px 6px;display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-radius:10px;background:rgba(0,0,0,.04)}
+.find svg{width:15px;height:15px;color:var(--ink3);flex:none}
+.find input{border:0;outline:0;background:transparent;font-size:13.5px;flex:1;min-width:0}
+.reqs{flex:1;overflow:auto;padding:4px 8px 10px;min-height:0}
+.grp{font-size:12px;font-weight:600;color:var(--ink3);padding:14px 10px 5px;display:flex;justify-content:space-between}
+.grp i{font-style:normal;font-weight:500}
+.req{display:block;width:100%;text-align:left;background:none;border:0;border-radius:9px;padding:8px 10px;cursor:pointer;color:inherit}
+.req:hover{background:rgba(0,0,0,.045)}
+.req[aria-current=true]{background:rgba(0,0,0,.07)}
+.req .t1{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.req .t2{display:block;font-size:11.5px;color:var(--ink3);margin-top:1px}
+.req.need .t1{font-weight:600}
+.req.need .t2{color:#5b3fb5}
+.side-empty{font-size:13px;color:var(--ink3);padding:10px}
+.side-foot{border-top:1px solid var(--line);padding:10px 12px;display:flex;align-items:center;gap:10px}
+.side-foot .ini{width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:600;font-size:12.5px;flex:none}
 .side-foot .nm{min-width:0;flex:1}
 .side-foot .nm b{display:block;font-size:13.5px}
-.side-foot .nm small{display:block;font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.side-foot .btn.ghost{height:28px;padding:0 8px;font-size:12.5px}
+.side-foot .nm small{display:block;font-size:11.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* main */
 .main{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
-.mbar{display:none;align-items:center;gap:12px;height:52px;padding:0 14px;border-bottom:1px solid var(--line)}
-.mbar button{background:none;border:0;width:36px;height:36px;border-radius:10px;cursor:pointer;display:grid;place-items:center}
-.mbar img{height:16px}
+.top{display:flex;align-items:center;gap:10px;height:52px;padding:0 12px;flex:none}
+.top .open-side{display:none}
+.shell.collapsed .top .open-side{display:grid}
+.top .mlogo{display:none;height:15px}
+.top .ttl{min-width:0;display:flex;align-items:center;gap:10px}
+.top .ttl b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .ref{font-size:12px;color:var(--ink3);white-space:nowrap}
+.top .eta{margin-left:auto;font-size:12.5px;color:var(--ink2);white-space:nowrap}
+.main.fresh .top .ttl,.main.fresh .top .eta{display:none}
 .stage{flex:1;overflow:auto;min-height:0}
-.col{width:100%;max-width:760px;margin:0 auto;padding:0 24px}
-.hello{text-align:center;padding:0 0 26px}
-.hello img{width:52px;height:52px;margin-bottom:16px}
-.hello h1{font-size:34px;font-weight:600;letter-spacing:-.025em;margin:0 0 8px;line-height:1.15}
-.hello p{margin:0;color:var(--ink2);font-size:16px}
+.col{width:100%;max-width:768px;margin:0 auto;padding:0 24px}
+.hello{text-align:center;padding:0 0 28px}
+.hello img{width:56px;height:56px;margin-bottom:14px}
+.hello h1{font-size:32px;font-weight:600;letter-spacing:-.025em;margin:0 0 6px;line-height:1.15}
+.hello p{margin:0;color:var(--ink2);font-size:15.5px}
 .main.fresh .stage{flex:none;overflow:visible}
-.main.fresh{justify-content:center;padding-bottom:8vh}
+.main.fresh{justify-content:center}
+.main.fresh .top{position:absolute;top:0;left:0;right:0}
+.main.fresh .dock{padding-bottom:9vh}
+.thread{display:flex;flex-direction:column;gap:22px;padding:18px 0 20px}
 .thread:empty{display:none}
-.thread{display:flex;flex-direction:column;gap:18px;padding:28px 0 12px}
+.main:not(.fresh) .hello,.main:not(.fresh) .topics{display:none}
 /* messages */
-.m-me{align-self:flex-end;max-width:82%;background:#f1f1f3;border-radius:20px;padding:11px 16px;font-size:15px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
-.m-bot{display:flex;gap:12px;align-items:flex-start}
-.m-bot .av{flex:none;width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px var(--line2);display:grid;place-items:center;margin-top:1px}
-.m-bot .av img{width:18px;height:18px}
-.m-bot .bd{min-width:0;flex:1;font-size:15px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
-.m-bot .nm{display:block;font-size:13px;font-weight:600;margin-bottom:2px;white-space:normal}
-.m-bot .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:12.5px;color:var(--ink3);white-space:normal}
-.state{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:980px;font-size:12px;font-weight:600;white-space:nowrap}
+.m-me{align-self:flex-end;max-width:78%;background:#f0f0f2;border-radius:22px;padding:10px 16px;font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.m-bot{display:flex;gap:14px;align-items:flex-start}
+.m-bot .av{flex:none;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px var(--line2);display:grid;place-items:center;margin-top:2px}
+.m-bot .av img{width:17px;height:17px}
+.m-bot.team .av{background:var(--ink);box-shadow:none;color:#fff;font-size:11px;font-weight:700}
+.m-bot .bd{min-width:0;flex:1;font-size:15px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.m-bot .nm{display:block;font-size:13px;font-weight:600;margin-bottom:1px;white-space:normal}
+.m-bot .nm small{font-weight:400;color:var(--ink3);margin-left:6px}
+.m-bot .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--ink3);white-space:normal}
+.state{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:980px;font-size:11.5px;font-weight:600;white-space:nowrap}
 .state.s-closed{background:var(--okbg);color:var(--ok)}
 .state.s-open{background:#fff3e6;color:#a35208}
 .state.s-waiting_client{background:#f0ebff;color:#5b3fb5}
@@ -61,31 +80,28 @@ footer{display:none}
 .rcard{display:grid;grid-template-columns:repeat(4,minmax(0,auto));justify-content:start;gap:4px 28px;margin-top:12px;padding:12px 14px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line2);font-size:14px;white-space:normal}
 .rcard span{display:block;color:var(--ink3);font-size:12px}
 .rcard b{font-weight:600}
-.rhist{margin-top:12px;white-space:normal}
+.rhist{margin-top:10px;white-space:normal}
 .rhist summary{cursor:pointer;font-size:13px;color:var(--ink2)}
 .rhist table{margin-top:6px;font-size:13px}
-.sugg{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 0 42px}
+.sugg{display:flex;gap:8px;flex-wrap:wrap;margin:-8px 0 0 42px}
 .sugg button{border:0;background:#fff;box-shadow:inset 0 0 0 1px var(--line2);border-radius:980px;padding:7px 14px;font-size:13.5px;cursor:pointer;text-align:left}
 .sugg button:hover{box-shadow:inset 0 0 0 1px var(--acc);color:#a35208}
 /* composer */
-.dock{padding:8px 0 18px}
-.composer{border-radius:24px;background:#fff;box-shadow:0 0 0 1px var(--line2),0 8px 28px rgba(0,0,0,.06);padding:14px 14px 10px 20px;transition:box-shadow .15s}
-.composer:focus-within{box-shadow:0 0 0 1.5px var(--ink3),0 8px 28px rgba(0,0,0,.08)}
-.composer textarea{display:block;width:100%;border:0;outline:0;background:transparent;resize:none;font-size:16px;line-height:1.5;min-height:26px;max-height:200px;padding:0}
-.composer .row2{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
-.composer .row2 small{font-size:12px;color:var(--ink3)}
-.send{width:36px;height:36px;border-radius:50%;border:0;background:var(--acc);color:#fff;font-size:17px;cursor:pointer;display:grid;place-items:center;transition:opacity .15s}
-.send:disabled{background:var(--line2);cursor:default}
-.topics{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
-.topics button{display:inline-flex;align-items:center;gap:8px;border:0;background:#fff;box-shadow:inset 0 0 0 1px var(--line2);border-radius:980px;padding:9px 15px;font-size:14px;cursor:pointer}
-.topics button:hover{box-shadow:inset 0 0 0 1px var(--ink3)}
+.dock{padding:6px 0 12px;flex:none}
+.composer{border-radius:26px;background:#fff;box-shadow:0 0 0 1px var(--line2),0 6px 24px rgba(0,0,0,.06);padding:12px 12px 10px 20px;display:flex;align-items:flex-end;gap:10px;transition:box-shadow .15s}
+.composer:focus-within{box-shadow:0 0 0 1.5px rgba(0,0,0,.35),0 6px 24px rgba(0,0,0,.08)}
+.composer textarea{flex:1;border:0;outline:0;background:transparent;resize:none;font-size:16px;line-height:1.5;min-height:24px;max-height:220px;padding:5px 0;min-width:0}
+.send{width:36px;height:36px;border-radius:50%;border:0;background:var(--ink);color:#fff;font-size:17px;cursor:pointer;display:grid;place-items:center;flex:none}
+.send:disabled{background:#d9d9de;cursor:default}
+.fine{text-align:center;font-size:11.5px;color:var(--ink3);margin-top:8px}
+.topics{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}
+.topics button{display:inline-flex;align-items:center;gap:8px;border:0;background:#fff;box-shadow:inset 0 0 0 1px var(--line2);border-radius:980px;padding:8px 14px;font-size:13.5px;color:var(--ink2);cursor:pointer}
+.topics button:hover{box-shadow:inset 0 0 0 1px var(--ink3);color:var(--ink)}
 .topics svg{width:16px;height:16px;color:var(--acc)}
-.main:not(.fresh) .topics,.main:not(.fresh) .hello{display:none}
-.fine{text-align:center;font-size:12px;color:var(--ink3);margin-top:10px}
 /* demo control, Kerma only */
 .demo{position:relative}
-.demo>button{height:28px;padding:0 10px;border-radius:980px;border:0;background:var(--ink);color:#fff;font-size:12px;font-weight:600;cursor:pointer}
-.demo .pop{position:absolute;left:-150px;bottom:36px;width:270px;background:#fff;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);padding:12px;z-index:50}
+.demo>button{height:26px;padding:0 9px;border-radius:980px;border:0;background:var(--ink);color:#fff;font-size:11.5px;font-weight:600;cursor:pointer}
+.demo .pop{position:absolute;right:0;bottom:34px;width:270px;background:#fff;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);padding:12px;z-index:50}
 .demo .pop p{margin:0 0 8px;color:var(--ink3);font-size:12px}
 .demo .pop .chips{gap:6px;margin-bottom:10px}
 .demo .pop .chip{height:26px;font-size:12px;padding:0 10px}
@@ -96,18 +112,19 @@ footer{display:none}
 /* mobile */
 .scrimx{display:none}
 @media(max-width:820px){
-  .shell{grid-template-columns:1fr}
-  .side{position:fixed;inset:0 auto 0 0;width:min(300px,86vw);z-index:60;transform:translateX(-102%);transition:transform .25s ease;box-shadow:10px 0 40px rgba(0,0,0,.12)}
-  .side.open{transform:none}
-  .side-x{display:block}
+  .shell,.shell.collapsed{grid-template-columns:1fr}
+  .side{position:fixed;inset:0 auto 0 0;width:min(300px,86vw);z-index:60;transform:translateX(-110%);transition:transform .25s ease,box-shadow .25s;visibility:visible}
+  .side.open{transform:none;box-shadow:10px 0 40px rgba(0,0,0,.12)}
   .scrimx{display:block;position:fixed;inset:0;background:rgba(0,0,0,.2);z-index:55;opacity:0;pointer-events:none;transition:.2s}
   .scrimx.open{opacity:1;pointer-events:auto}
-  .mbar{display:flex}
-  .hello h1{font-size:26px}
-  .col{padding:0 16px}
+  .top .open-side{display:grid}
+  .main.fresh .top .mlogo{display:block}
+  .top .eta{display:none}
+  .hello h1{font-size:25px}
+  .col{padding:0 14px}
   .rcard{grid-template-columns:repeat(2,minmax(0,1fr))}
   .sugg{margin-left:0}
-  .main.fresh{padding-bottom:0}
+  .main.fresh .dock{padding-bottom:4vh}
 }
 </style></head>
 <body>
@@ -120,19 +137,25 @@ footer{display:none}
   </section>
   <div class="shell" id="app" hidden>
     <aside class="side" id="side" aria-label="Your requests">
-      <div class="side-top"><img src="https://clients.kermagames.com/assets/logo/kerma-line-graphite.svg" alt="Kerma"><span>Support Center</span><button class="side-x" id="sidex" aria-label="Close menu">×</button></div>
-      <button class="newreq" id="newreq" type="button"><i>+</i>New request</button>
-      <div class="side-label">Your requests</div>
+      <div class="side-top"><img src="https://clients.kermagames.com/assets/logo/kerma-line-graphite.svg" alt="Kerma"><span>Support Center</span>
+        <button class="ico" id="collapse" type="button" aria-label="Close sidebar" title="Close sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg></button></div>
+      <button class="newreq" id="newreq" type="button"><b>+</b>New request</button>
+      <label class="find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="q" type="search" placeholder="Search requests" aria-label="Search requests"></label>
       <nav class="reqs" id="tickets"></nav>
       <div class="side-foot">
         <span class="ini" id="ini" aria-hidden="true"></span>
         <span class="nm"><b id="opname"></b><small id="who"></small></span>
-        <span class="demo" id="demo"><button type="button" id="demob" aria-expanded="false" title="Kerma only">Demo</button><span class="pop" id="demop" hidden><p>Kerma only. Example messages:</p><span class="chips" id="examples"></span><button class="btn sm line" id="out" type="button">Switch operator</button> <a class="btn sm ghost" href="/console">Tickets</a></span></span>
+        <span class="demo"><button type="button" id="demob" aria-expanded="false" title="Kerma only">Demo</button><span class="pop" id="demop" hidden><p>Kerma only. Example messages:</p><span class="chips" id="examples"></span><button class="btn sm line" id="out" type="button">Switch operator</button> <a class="btn sm ghost" href="/console">Tickets</a></span></span>
       </div>
     </aside>
     <div class="scrimx" id="scrimx"></div>
     <section class="main fresh" id="mainc">
-      <div class="mbar"><button type="button" id="menu" aria-label="Your requests"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button><img src="https://clients.kermagames.com/assets/logo/kerma-line-graphite.svg" alt="Kerma"></div>
+      <div class="top">
+        <button class="ico open-side" id="menu" type="button" aria-label="Open sidebar" title="Open sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg></button>
+        <img class="mlogo" src="https://clients.kermagames.com/assets/logo/kerma-line-graphite.svg" alt="Kerma">
+        <div class="ttl" id="ttl"></div>
+        <span class="eta" id="teta"></span>
+      </div>
       <div class="stage" id="stage">
         <div class="col">
           <div class="hello"><img src="https://clients.kermagames.com/assets/logo/kerma-mark.svg" alt=""><h1 id="hi">What happened?</h1><p>Describe it in any language, or paste a round ID.</p></div>
@@ -143,7 +166,7 @@ footer{display:none}
         <form class="composer" id="form">
           <label class="sr" for="inp">Message</label>
           <textarea id="inp" rows="1" placeholder="Describe the issue or paste a round ID"></textarea>
-          <div class="row2"><small>Rounds are checked in Kerma's back office right away</small><button class="send" id="send" type="submit" aria-label="Send" disabled>↑</button></div>
+          <button class="send" id="send" type="submit" aria-label="Send" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button>
         </form>
         <div class="topics" id="topics">
           <button type="button" data-pre="A player was not paid for round "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M14.6 9.2c-.5-.8-1.5-1.2-2.6-1.2-1.5 0-2.6.8-2.6 1.9 0 2.6 5.3 1.3 5.3 4.1 0 1.1-1.2 2-2.7 2-1.2 0-2.2-.5-2.7-1.3M12 6.5V8m0 8v1.5"/></svg>Player not paid</button>
@@ -151,6 +174,7 @@ footer{display:none}
           <button type="button" data-pre="Question about "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 16.6v.1"/></svg>Question about a game</button>
           <button type="button" data-pre="We need a change: "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Change a setting</button>
         </div>
+        <div class="fine" id="fine">Rounds are read from Kerma's back office. Anything about money is confirmed by a person at Kerma.</div>
       </div>
     </section>
   </div>
@@ -163,9 +187,10 @@ let S=null,T=[],timer,current=null;
 try{const s=JSON.parse(localStorage.getItem("ks_session")||"null");if(s&&s.exp>Date.now())S=s;}catch(e){}
 
 // Customer wording: no priorities, no internal codes
-const STATE={closed:"Solved",open:"We're on it",waiting_client:"Waiting for you",blocked:"On hold"};
+const STATE={closed:"Solved",open:"We're on it",waiting_client:"Needs your reply",blocked:"On hold"};
 const gname=g=>String(g||"").split(/[-_]/).filter(Boolean).map(x=>x[0].toUpperCase()+x.slice(1)).join(" ");
 const state=s=>'<span class="state s-'+esc(s)+'">'+esc(STATE[s]||s)+"</span>";
+const SLA={P1:15,P2:60,P3:240,P4:1440};
 function eta(t){
   if(t.status==="waiting_client")return"We need a detail from you";
   if(t.status!=="open")return"";
@@ -181,14 +206,15 @@ function roundCard(r){
   const cur=(r.tx[0]&&r.tx[0].currency)||"";
   const out=r.status==="finished"?"Paid":r.status==="failed"?"Bet cancelled":r.status==="started"?"Still running":dep&&Number(dep.amount)>0?"Win not credited":"Loss";
   const it=(k,v)=>'<div><span>'+k+"</span><b>"+v+"</b></div>";
-  return'<div class="rcard">'+it("Game",esc(gname(r.game)))+it("Bet",KS.num(bet)+" "+esc(cur))+it("Win",KS.num(dep?dep.amount:0)+" "+esc(cur))+it("Result",out)+"</div>";
+  return'<div class="rcard">'+it("Game",esc(gname(r.game)))+it("Bet",KS.num(bet)+" "+esc(cur))+it("Win",KS.num(dep?dep.amount:0)+" "+esc(cur))+it("Result",out)+"</div>"+(r.tx.length?'<details class="rhist"><summary>Round history</summary>'+KS.txTable(r.tx)+"</details>":"");
 }
+const when=t=>new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"UTC"})+" UTC";
 
-function setEmpty(on){$("#mainc").classList.toggle("fresh",on);}
+function setFresh(on){$("#mainc").classList.toggle("fresh",on);}
 function me(text){const d=document.createElement("div");d.className="m-me";d.textContent=text;$("#chat").appendChild(d);scroll();return d;}
-function bot(html,meta,name){
-  const d=document.createElement("div");d.className="m-bot";
-  d.innerHTML='<span class="av" aria-hidden="true"><img src="'+KS.MARK+'" alt=""></span><div class="bd"><span class="nm">'+(name||"Kerma Support")+"</span>"+html+(meta?'<div class="meta">'+meta+"</div>":"")+"</div>";
+function bot(html,meta,team,at){
+  const d=document.createElement("div");d.className="m-bot"+(team?" team":"");
+  d.innerHTML='<span class="av" aria-hidden="true">'+(team?"K":'<img src="'+KS.MARK+'" alt="">')+'</span><div class="bd"><span class="nm">'+(team?"Kerma team":"Kerma Support")+(at?"<small>"+when(at)+"</small>":"")+"</span>"+html+(meta?'<div class="meta">'+meta+"</div>":"")+"</div>";
   $("#chat").appendChild(d);scroll();return d;
 }
 function scroll(){const s=$("#stage");s.scrollTop=s.scrollHeight;}
@@ -197,11 +223,17 @@ function suggest(list,prefill){
   document.querySelectorAll("#chat .sugg").forEach(x=>x.remove());
   if(!list||!list.length)return;
   const w=document.createElement("div");w.className="sugg";
-  list.slice(0,4).forEach(t=>{const b=document.createElement("button");b.type="button";b.textContent=t;b.onclick=()=>{w.remove();if(prefill)fill(t+": ");else ask(t)};w.appendChild(b)});
+  list.slice(0,4).forEach(t=>{const b=document.createElement("button");b.type="button";b.textContent=t;b.onclick=()=>{w.remove();if(prefill)fill(t+": ");else send(t)};w.appendChild(b)});
   $("#chat").appendChild(w);scroll();
 }
 function fill(t){const i=$("#inp");i.value=t;grow();i.focus();i.setSelectionRange(t.length,t.length);}
-function newConversation(){current=null;$("#chat").innerHTML="";setEmpty(true);mark();side(false);$("#inp").focus();}
+function header(t){
+  if(!t){$("#ttl").innerHTML="";$("#teta").textContent="";$("#inp").placeholder="Describe the issue or paste a round ID";return;}
+  $("#ttl").innerHTML="<b>"+esc(t.title||t.label||"Request")+"</b>"+state(t.status)+'<span class="ref">'+esc(t.ref)+"</span>";
+  $("#teta").textContent=eta(t);
+  $("#inp").placeholder=t.status==="waiting_client"?"Send the round ID or the missing detail":"Reply in this request";
+}
+function newConversation(){current=null;header(null);$("#chat").innerHTML="";setFresh(true);mark();side(false);$("#inp").focus();}
 
 async function signin(email){
   $("#serr").hidden=true;
@@ -216,7 +248,7 @@ function render(){
   const name=S.operator.label;
   $("#opname").textContent=name;$("#who").textContent=S.user.email;$("#ini").textContent=name.slice(0,1).toUpperCase();
   $("#hi").textContent="Hi "+name+", what happened?";
-  $("#examples").innerHTML="";(S.operator.examples||[]).forEach(([l,t])=>{const b=document.createElement("button");b.className="chip";b.type="button";b.textContent=l;b.title=t;b.onclick=()=>{toggleDemo(false);newConversation();ask(t)};$("#examples").appendChild(b);});
+  $("#examples").innerHTML="";(S.operator.examples||[]).forEach(([l,t])=>{const b=document.createElement("button");b.className="chip";b.type="button";b.textContent=l;b.title=t;b.onclick=()=>{toggleDemo(false);newConversation();send(t)};$("#examples").appendChild(b);});
   newConversation();load();timer=setInterval(load,30000);
 }
 async function load(){
@@ -224,44 +256,65 @@ async function load(){
   if(d._status===401){expire();return;}
   if(d.error){$("#tickets").innerHTML='<div class="side-empty">'+esc(d.error)+"</div>";return;}
   T=d.tickets||[];draw();
+  if(current){const t=T.find(x=>x.ref===current);if(t)header(t);}
 }
 function draw(){
-  $("#tickets").innerHTML=T.length?T.map(t=>'<button class="req" data-ref="'+esc(t.ref)+'"><span class="dot s-'+esc(t.status)+'"></span><span class="t1">'+esc(t.title||t.label||"Request")+'</span><span class="t2">'+esc(STATE[t.status]||t.status)+" · "+KS.ago(t.created_at)+"</span></button>").join(""):'<div class="side-empty">Your requests show up here.</div>';
+  const q=$("#q").value.trim().toLowerCase();
+  const L=T.filter(t=>!q||(t.title||"").toLowerCase().includes(q)||t.ref.toLowerCase().includes(q));
+  const groups=[["Needs your reply",L.filter(t=>t.status==="waiting_client"),"need"],["In progress",L.filter(t=>t.status==="open"||t.status==="blocked"),""],["Solved",L.filter(t=>t.status==="closed"),""]];
+  const item=(t,c)=>'<button class="req '+c+'" data-ref="'+esc(t.ref)+'"><span class="t1">'+esc(t.title||t.label||"Request")+'</span><span class="t2">'+(t.status==="open"&&eta(t)?esc(eta(t)):esc(t.ref)+" · "+KS.ago(t.updated_at||t.created_at))+"</span></button>";
+  const html=groups.filter(g=>g[1].length).map(g=>'<div class="grp">'+g[0]+"<i>"+g[1].length+"</i></div>"+g[1].map(t=>item(t,g[2])).join("")).join("");
+  $("#tickets").innerHTML=html||'<div class="side-empty">'+(q?"No request matches.":"Your requests show up here.")+"</div>";
   document.querySelectorAll("#tickets .req").forEach(r=>r.onclick=()=>openTicket(r.dataset.ref));
   mark();
 }
 function mark(){document.querySelectorAll("#tickets .req").forEach(r=>r.setAttribute("aria-current",r.dataset.ref===current));}
 function expire(){S=null;try{localStorage.removeItem("ks_session")}catch(e){};render();$("#serr").textContent="The demo session ended. Pick the operator again.";$("#serr").hidden=false;}
-async function ask(text){
+function typing(){return bot('<span class="typing" aria-label="Working"><i></i><i></i><i></i></span>');}
+async function send(text){
   text=text.trim();if(!text)return;
-  setEmpty(false);suggest(null);me(text);$("#inp").value="";grow();
-  const w=bot('<span class="typing" aria-label="Checking"><i></i><i></i><i></i></span>');$("#send").disabled=true;
-  const d=await KS.api({action:"ask",token:S.token,text});w.remove();
+  setFresh(false);suggest(null);me(text);$("#inp").value="";grow();
+  const w=typing();$("#send").disabled=true;
+  const follow=!!current;
+  const d=await KS.api(follow?{action:"followup",token:S.token,ref:current,text}:{action:"ask",token:S.token,text});w.remove();
   if(d._status===401){expire();return;}
   if(d.error){bot(esc(d.error));return;}
-  const tk=d.ticket&&!d.clarify?{status:d.status,first_response_due:d.status==="open"?new Date(Date.now()+({P1:15,P2:60,P3:240,P4:1440}[d.priority]||0)*60000).toISOString():null}:null;
-  const meta=tk?[state(d.status),'<span>'+esc(eta(tk))+"</span>",'<span>Request '+esc(d.ticket)+"</span>"].join(""):"";
+  const tk=d.ticket&&!d.clarify?{ref:d.ticket,status:d.status,first_response_due:d.first_response_due||(d.status==="open"?new Date(Date.now()+(SLA[d.priority]||0)*60000).toISOString():null)}:null;
+  const meta=tk?[state(d.status),eta(tk)?"<span>"+esc(eta(tk))+"</span>":"",follow?"":"<span>Request "+esc(d.ticket)+"</span>"].join(""):"";
   bot(esc(d.reply)+roundCard(d.round),meta);
   suggest(d.suggestions,!!d.clarify);
-  if(d.ticket){current=d.ticket;load();}
+  if(d.ticket){current=d.ticket;await load();}
 }
 async function openTicket(ref){
-  current=ref;mark();side(false);setEmpty(false);suggest(null);
-  $("#chat").innerHTML="";const w=bot('<span class="typing" aria-label="Loading"><i></i><i></i><i></i></span>');
+  current=ref;mark();side(false);setFresh(false);suggest(null);
+  header(T.find(x=>x.ref===ref));
+  $("#chat").innerHTML="";const w=typing();
   const d=await KS.api({action:"ticket",token:S.token,ref});w.remove();
   if(d.error){bot(esc(d.error));return;}
-  const t=d.ticket,r=d.round;
-  if(t.asked)me(t.asked);
-  bot(esc(t.reply||"")+roundCard(r)+(r&&r.tx&&r.tx.length?'<details class="rhist"><summary>Round history</summary>'+KS.txTable(r.tx)+"</details>":""),[state(t.status),eta(t)?'<span>'+esc(eta(t))+"</span>":"",'<span>Request '+esc(t.ref)+" · "+KS.utc(t.created_at)+"</span>"].join(""));
-  (d.events||[]).filter(e=>e.event==="reply"&&e.text&&e.text!==t.reply).forEach(e=>bot(esc(e.text),'<span>'+KS.utc(e.at)+"</span>","Kerma team"));
+  const t=d.ticket,r=d.round,msgs=d.messages||[];
+  const short=t.round_id?String(t.round_id).slice(0,8):"";
+  let cardDone=false;
+  msgs.forEach(m=>{
+    if(m.who==="me"){me(m.text);return;}
+    const withCard=!cardDone&&r&&m.who==="bot"&&short&&m.text.includes(short);
+    if(withCard)cardDone=true;
+    bot(esc(m.text)+(withCard?roundCard(r):""),"",m.who==="team",m.at);
+  });
+  if(!cardDone&&r)bot(roundCard(r));
+  $("#inp").focus();
 }
-function side(o){$("#side").classList.toggle("open",o);$("#scrimx").classList.toggle("open",o);}
-$("#menu").onclick=()=>side(true);$("#sidex").onclick=()=>side(false);$("#scrimx").onclick=()=>side(false);
+function side(o){
+  if(matchMedia("(max-width:820px)").matches){$("#side").classList.toggle("open",o);$("#scrimx").classList.toggle("open",o);}
+  else if(o)$("#app").classList.remove("collapsed");
+}
+$("#menu").onclick=()=>side(true);$("#scrimx").onclick=()=>side(false);
+$("#collapse").onclick=()=>{if(matchMedia("(max-width:820px)").matches)side(false);else $("#app").classList.add("collapsed");};
 $("#newreq").onclick=newConversation;
-function grow(){const i=$("#inp");i.style.height="auto";i.style.height=Math.min(i.scrollHeight,200)+"px";$("#send").disabled=!i.value.trim();}
+$("#q").addEventListener("input",draw);
+function grow(){const i=$("#inp");i.style.height="auto";i.style.height=Math.min(i.scrollHeight,220)+"px";$("#send").disabled=!i.value.trim();}
 $("#inp").addEventListener("input",grow);
-$("#inp").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();ask($("#inp").value)}});
-$("#form").onsubmit=e=>{e.preventDefault();ask($("#inp").value)};
+$("#inp").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send($("#inp").value)}});
+$("#form").onsubmit=e=>{e.preventDefault();send($("#inp").value)};
 document.querySelectorAll("#topics button").forEach(b=>b.onclick=()=>fill(b.dataset.pre));
 function toggleDemo(o){$("#demop").hidden=!o;$("#demob").setAttribute("aria-expanded",o);}
 $("#demob").onclick=()=>toggleDemo($("#demop").hidden);

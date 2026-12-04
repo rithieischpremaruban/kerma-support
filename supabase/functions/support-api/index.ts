@@ -252,7 +252,7 @@ async function openTicket(t: Record<string, unknown>, actor: string, detail: unk
   const due = SLA_MIN[p] && t.status === "open" ? new Date(Date.now() + SLA_MIN[p] * 60000).toISOString() : null;
   const { data, error } = await db.from("support_tickets").insert({ ...t, first_response_due: due, closed_at: t.status === "closed" ? new Date().toISOString() : null }).select("id, ref").single();
   if (error) throw new Error("ticket not saved: " + error.message);
-  await db.from("support_ticket_events").insert({ ticket_id: data.id, actor, event: "created", detail });
+  await db.from("support_ticket_events").insert({ ticket_id: data.id, actor, event: "created", detail: { ...(detail as Record<string, unknown>), reply: t.reply ?? null } });
   return data as { id: number; ref: string };
 }
 
@@ -305,7 +305,7 @@ Deno.serve(async (req) => {
       const op = u.support_operators as unknown as { key: string; label: string; wallets: string[] };
       return json({ token: await sign({ email, op: op.key, exp: Date.now() + 12 * 3600000 }), user: { email, name: u.name }, operator: op });
     }
-    if (a === "ask" || a === "mytickets" || a === "ticket" || a === "eval") {
+    if (a === "ask" || a === "mytickets" || a === "ticket" || a === "eval" || a === "followup") {
       const dry = a === "eval";
       let s = await verify(body.token);
       if (dry) {
@@ -330,12 +330,64 @@ Deno.serve(async (req) => {
       if (a === "ticket") {
         const { data: t } = await db.from("support_tickets").select("id, ref, round_id, priority, status, label, reply, owed, currency, created_at, updated_at, closed_at, first_response_due").eq("operator_key", s.op).eq("ref", String(body.ref ?? "")).maybeSingle();
         if (!t) return json({ error: "Ticket not found." }, 404);
-        const { data: ev } = await db.from("support_ticket_events").select("at, event, detail").eq("ticket_id", t.id).in("event", ["created", "status", "reply"]).order("at");
+        const { data: ev } = await db.from("support_ticket_events").select("at, event, detail").eq("ticket_id", t.id).in("event", ["created", "status", "reply", "client_message", "bot_reply"]).order("at");
+        const staffReplies = (ev ?? []).filter((e) => e.event === "reply").length;
+        const messages: { who: string; text: string; at: string }[] = [];
+        for (const e of ev ?? []) {
+          const d = (e.detail ?? {}) as { text?: string; reply?: string | null };
+          if (e.event === "created") {
+            if (d.text) messages.push({ who: "me", text: d.text, at: e.at });
+            const first = d.reply ?? (staffReplies ? null : t.reply);
+            if (first) messages.push({ who: "bot", text: first, at: e.at });
+          } else if (e.event === "client_message" && d.text) messages.push({ who: "me", text: d.text, at: e.at });
+          else if (e.event === "bot_reply" && d.text) messages.push({ who: "bot", text: d.text, at: e.at });
+          else if (e.event === "reply" && d.text) messages.push({ who: "team", text: d.text, at: e.at });
+        }
         const { data: r } = t.round_id ? await db.from("support_rounds_cache").select("game, brand, status, tx").eq("round_id", t.round_id).maybeSingle() : { data: null };
         const firstAsk = (ev ?? []).find((e) => e.event === "created");
-        return json({ ticket: { ...t, id: undefined, asked: String((firstAsk?.detail as { text?: string })?.text ?? "") }, round: r, events: (ev ?? []).map((e) => ({ at: e.at, event: e.event, text: e.event === "status" ? `Status changed to ${(e.detail as { to?: string })?.to}` : e.event === "reply" ? (e.detail as { text?: string })?.text : "Request opened" })) });
+        return json({ messages, ticket: { ...t, id: undefined, asked: String((firstAsk?.detail as { text?: string })?.text ?? "") }, round: r, events: (ev ?? []).map((e) => ({ at: e.at, event: e.event, text: e.event === "status" ? `Status changed to ${(e.detail as { to?: string })?.to}` : e.event === "reply" ? (e.detail as { text?: string })?.text : "Request opened" })) });
       }
       if (!dry) { const lim = await rateLimit(s.email, s.op); if (lim) return json({ error: lim }, 429); }
+      if (a === "followup") {
+        const { data: t } = await db.from("support_tickets").select("*").eq("operator_key", s.op).eq("ref", String(body.ref ?? "")).maybeSingle();
+        if (!t) return json({ error: "Request not found." }, 404);
+        const ftext = String(body.text ?? "").trim().slice(0, 2000);
+        if (!ftext) return json({ error: "Write a message first." }, 400);
+        await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: s.email, event: "client_message", detail: { text: ftext } });
+        const flang = (await understand(ftext, op.label))?.lang;
+        const now = new Date().toISOString();
+        const fm = ftext.match(UUID);
+        // A round ID for a request that is still waiting for one: check it right here, in the same request
+        if (fm && !t.round_id) {
+          const id = fm[0].toLowerCase();
+          const { round, source } = await getRound(id);
+          if (round && !(op.wallets as string[]).includes(round.wallet)) {
+            await db.from("support_ticket_events").insert({ ticket_id: null, actor: s.email, event: "blocked_foreign_round", detail: { round_id: id, wallet: round.wallet, operator: s.op } });
+            const reply = await say("This round does not belong to your account, so I can't share its details. If you think that is wrong, your account manager can check your access.", flang);
+            await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: "assistant", event: "bot_reply", detail: { text: reply } });
+            return json({ ticket: t.ref, status: t.status, priority: t.priority, label: t.label, reply });
+          }
+          if (round) {
+            const v = await classify(round);
+            v.reply = await say(v.reply, flang);
+            const status = v.close ? "closed" : "open";
+            const due = !v.close && SLA_MIN[v.priority] ? new Date(Date.now() + SLA_MIN[v.priority] * 60000).toISOString() : null;
+            const upd = { round_id: id, kind: v.kind, priority: v.priority, status, label: v.label, reply: v.reply, internal: v.internal ?? null, owed: v.owed ?? null, currency: v.currency ?? null, incident_key: v.incident ?? null, data_source: source, first_response_due: due, first_response_at: null, sla_alerted_at: null, closed_at: v.close ? now : null, updated_at: now };
+            await db.from("support_tickets").update(upd).eq("id", t.id);
+            await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: "assistant", event: "bot_reply", detail: { text: v.reply } });
+            await slack(ticketText(t.ref, { ...t, ...upd }, op.label));
+            return json({ ticket: t.ref, priority: v.priority, status, label: v.label, reply: v.reply, first_response_due: due, round: { game: round.game, status: round.status, brand: round.brand, tx: round.tx } });
+          }
+        }
+        // Anything else goes to a person, in the same request
+        const prio = t.priority === "AUTO" ? "P4" : t.priority;
+        const due = new Date(Date.now() + (SLA_MIN[prio] ?? 1440) * 60000).toISOString();
+        await db.from("support_tickets").update({ status: "open", priority: prio, first_response_due: due, first_response_at: null, sla_alerted_at: null, closed_at: null, updated_at: now }).eq("id", t.id);
+        const reply = await say("Thanks, I've added this to your request. A Kerma colleague reads it and answers here.", flang);
+        await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: "assistant", event: "bot_reply", detail: { text: reply } });
+        await slack(`:speech_balloon: ${t.ref} · ${op.label} added a message${t.status === "closed" ? " (request reopened)" : ""}\n> ${ftext.slice(0, 300).replace(/\n/g, " ")}\n<${SITE}/console?t=${t.ref}|Open in the support console>`);
+        return json({ ticket: t.ref, priority: prio, status: "open", label: t.label, reply, first_response_due: due });
+      }
       const me = s;
       const open = async (row: Record<string, unknown>, detail: unknown) => dry ? { id: 0, ref: "EVAL" } : await openTicket(row, me.email, detail);
       const note = async (ref: string, row: Record<string, unknown>) => { if (!dry) await slack(ticketText(ref, row, op.label)); };
