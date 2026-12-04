@@ -117,6 +117,12 @@ footer{display:none}
 .topics button{display:inline-flex;align-items:center;gap:8px;border:0;background:#fff;box-shadow:inset 0 0 0 1px var(--line2);border-radius:980px;padding:8px 14px;font-size:13.5px;color:var(--ink2);cursor:pointer}
 .topics button:hover{box-shadow:inset 0 0 0 1px var(--ink3);color:var(--ink)}
 .topics svg{width:16px;height:16px;color:var(--acc)}
+.topics.scen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}
+.topics.scen .scen-h{grid-column:1/-1;margin:0 0 2px;font-size:12px;color:var(--ink3);text-align:center}
+.topics.scen button{display:block;text-align:left;border-radius:14px;padding:10px 14px}
+.topics.scen button b{display:block;font-size:13.5px;color:var(--ink);font-weight:600}
+.topics.scen button span{display:block;font-size:12.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:820px){.topics.scen{grid-template-columns:1fr}}
 /* demo control, Kerma only */
 .demo{position:relative}
 .demo>button{height:26px;padding:0 9px;border-radius:980px;border:0;background:var(--ink);color:#fff;font-size:11.5px;font-weight:600;cursor:pointer}
@@ -193,7 +199,6 @@ footer{display:none}
           <button type="button" data-pre="Question about "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 16.6v.1"/></svg>Question about a game</button>
           <button type="button" data-pre="We need a change: "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Change a setting</button>
         </div>
-        <div class="fine" id="fine">Rounds are read from Kerma's back office. Anything about money is confirmed by a person at Kerma.</div>
       </div>
     </section>
   </div>
@@ -202,7 +207,7 @@ footer{display:none}
 <script>
 const $=KS.$, esc=KS.esc;
 (()=>{const f=document.createElement("link");f.rel="icon";f.href=KS.MARK;document.head.appendChild(f);})();
-let S=null,T=[],timer,current=null,ctx="",hint=false;
+let S=null,T=[],timer,current=null,conv=null;
 try{const s=JSON.parse(localStorage.getItem("ks_session")||"null");if(s&&s.exp>Date.now())S=s;}catch(e){}
 
 // Customer wording: no priorities, no internal codes
@@ -252,7 +257,7 @@ function header(t){
   $("#teta").textContent=eta(t);
   $("#inp").placeholder=t.status==="waiting_client"?"Send the round ID or the missing detail":"Reply in this request";
 }
-function newConversation(){ctx="";hint=false;current=null;header(null);$("#chat").innerHTML="";setFresh(true);mark();side(false);$("#inp").focus();}
+function newConversation(){conv=null;current=null;header(null);$("#chat").innerHTML="";setFresh(true);mark();side(false);$("#inp").focus();}
 
 async function signin(email){
   $("#serr").hidden=true;
@@ -268,7 +273,7 @@ function render(){
   $("#opname").textContent=name;$("#who").textContent=S.user.email;$("#ini").textContent=name.slice(0,1).toUpperCase();
   $("#hi").textContent="Hi "+name+", what happened?";
   $("#examples").innerHTML="";(S.operator.examples||[]).forEach(([l,t])=>{const b=document.createElement("button");b.className="chip";b.type="button";b.textContent=l;b.title=t;b.onclick=()=>{toggleDemo(false);newConversation();send(t)};$("#examples").appendChild(b);});
-  newConversation();load();timer=setInterval(load,30000);
+  scenarios();newConversation();load();timer=setInterval(load,30000);
 }
 async function load(){
   const d=await KS.api({action:"mytickets",token:S.token});
@@ -295,17 +300,16 @@ async function send(text){
   setFresh(false);suggest(null);me(text);$("#inp").value="";grow();
   const w=typing();$("#send").disabled=true;
   const follow=!!current;
-  const full=!follow&&ctx?ctx+"\n"+text:text;
   document.querySelectorAll("#chat .pv:not(.sent)").forEach(x=>x.remove());
-  const d=await KS.api(follow?{action:"followup",token:S.token,ref:current,text}:{action:"ask",token:S.token,text:full,round_hint:hint});w.remove();
+  const d=await KS.api(follow?{action:"followup",token:S.token,ref:current,text}:{action:"ask",token:S.token,text,conv});w.remove();
   if(d._status===401){expire();return;}
   if(d.error){bot(esc(d.error));return;}
-  if(d.preview){ctx=full;const m=bot(esc(d.reply)+roundCard(d.round));previewCard(m.querySelector(".bd"),d);return;}
-  if(d.clarify){ctx=full;hint=!!d.need_id;}else{ctx="";hint=false;}
+  if(d.conv)conv=d.conv;
+  if(d.preview){const m=bot(esc(d.reply)+roundCard(d.round));previewCard(m.querySelector(".bd"),d);return;}
   const tk=d.ticket&&!d.clarify?{ref:d.ticket,status:d.status,first_response_due:d.first_response_due||(d.status==="open"?new Date(Date.now()+(SLA[d.priority]||0)*60000).toISOString():null)}:null;
   const meta=tk?[state(d.status),eta(tk)?"<span>"+esc(eta(tk))+"</span>":"",follow?"":"<span>Request "+esc(d.ticket)+"</span>"].join(""):"";
   bot(esc(d.reply)+roundCard(d.round),meta);
-  suggest(d.suggestions,!!d.clarify);
+  suggest(d.suggestions,false);
   if(d.ticket){current=d.ticket;await load();}
 }
 function previewCard(host,d){
@@ -322,14 +326,13 @@ function previewCard(host,d){
     const [go,ed,no]=c.querySelectorAll("button");
     const grab=()=>{if(editing){title=c.querySelector("#pvt").value.trim()||title;details=c.querySelector("#pvd").value.trim()||details;}};
     ed.onclick=()=>{grab();editing=!editing;paint();if(editing)c.querySelector("#pvt").focus();};
-    no.onclick=()=>{c.classList.add("gone");c.querySelector(".pv-a").remove();c.querySelector(".pv-f")?.remove();c.querySelector(".pv-h span").textContent="Discarded";ctx="";hint=false;bot(esc("Okay, nothing was sent. Tell me if there's anything else."));};
+    no.onclick=()=>{c.classList.add("gone");c.querySelector(".pv-a").remove();c.querySelector(".pv-f")?.remove();c.querySelector(".pv-h span").textContent="Discarded";bot(esc("Okay, nothing was sent. Tell me if there's anything else."));};
     go.onclick=async()=>{
       grab();go.disabled=true;go.textContent="Sending…";
-      const r=await KS.api({action:"confirm",token:S.token,draft:d.draft,title,details});
+      const r=await KS.api({action:"confirm",token:S.token,draft:d.draft,title,details,conv});
       if(r._status===401){expire();return;}
       if(r.error){go.disabled=false;go.textContent="Send request";bot(esc(r.error));return;}
       editing=false;c.classList.add("sent");paint();c.classList.add("sent");c.querySelector(".pv-a").remove();c.querySelector(".pv-h span").textContent="Sent · "+r.ticket;
-      ctx="";hint=false;
       const tk={status:r.status,first_response_due:r.first_response_due};
       bot(esc(r.reply),[state(r.status),eta(tk)?"<span>"+esc(eta(tk))+"</span>":"","<span>Request "+esc(r.ticket)+"</span>"].join(""));
       current=r.ticket;await load();
@@ -338,7 +341,7 @@ function previewCard(host,d){
   paint();host.appendChild(c);scroll();
 }
 async function openTicket(ref){
-  ctx="";hint=false;current=ref;mark();side(false);setFresh(false);suggest(null);
+  conv=null;current=ref;mark();side(false);setFresh(false);suggest(null);
   header(T.find(x=>x.ref===ref));
   $("#chat").innerHTML="";const w=typing();
   const d=await KS.api({action:"ticket",token:S.token,ref});w.remove();
@@ -368,6 +371,14 @@ $("#inp").addEventListener("input",grow);
 $("#inp").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send($("#inp").value)}});
 $("#form").onsubmit=e=>{e.preventDefault();send($("#inp").value)};
 document.querySelectorAll("#topics button").forEach(b=>b.onclick=()=>fill(b.dataset.pre));
+// Demo operator: the empty state offers scenarios to click through, each starts its own conversation
+const TOPICS=$("#topics").innerHTML;
+function scenarios(){
+  const t=$("#topics");
+  if(!S.operator.demo){t.innerHTML=TOPICS;t.classList.remove("scen");document.querySelectorAll("#topics button").forEach(b=>b.onclick=()=>fill(b.dataset.pre));return;}
+  t.classList.add("scen");t.innerHTML='<p class="scen-h">Demo: pick a scenario</p>';
+  (S.operator.examples||[]).forEach(([l,x])=>{const b=document.createElement("button");b.type="button";b.innerHTML="<b>"+esc(l)+"</b><span>"+esc(x)+"</span>";b.onclick=()=>{newConversation();send(x)};t.appendChild(b);});
+}
 function toggleDemo(o){$("#demop").hidden=!o;$("#demob").setAttribute("aria-expanded",o);}
 $("#demob").onclick=()=>toggleDemo($("#demop").hidden);
 $("#out").onclick=()=>{toggleDemo(false);S=null;try{localStorage.removeItem("ks_session")}catch(e){};render();chooser();};
@@ -375,7 +386,7 @@ async function chooser(){
   const d=await KS.staffApi({action:"ops_list"});
   if(d.error){$("#ops").innerHTML='<div class="alert">'+esc(d.error)+"</div>";return;}
   const users=(d.users||[]).filter(u=>u.active);
-  const ops=(d.operators||[]).filter(o=>users.some(u=>u.operator_key===o.key));
+  const ops=(d.operators||[]).filter(o=>users.some(u=>u.operator_key===o.key)).sort((a,b)=>(b.key==="demo")-(a.key==="demo"));
   $("#ops").innerHTML="";
   if(!ops.length){$("#ops").innerHTML='<div class="empty"><b>No operators yet</b>Add one on the Operators page.</div>';return;}
   ops.forEach(o=>{const u=users.find(x=>x.operator_key===o.key);const b=document.createElement("button");b.className="card";b.type="button";b.style.cssText="text-align:left;border:0;cursor:pointer;font:inherit";b.innerHTML='<h3>'+esc(o.label)+'</h3><p class="small">Wallets: '+esc((o.wallets||[]).join(", "))+'</p><p class="small" style="margin-top:10px;color:var(--acc);font-weight:600">Open as '+esc(o.label)+" →</p>";b.onclick=()=>signin(u.email);$("#ops").appendChild(b);});

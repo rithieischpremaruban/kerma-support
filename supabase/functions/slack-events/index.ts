@@ -1,0 +1,214 @@
+// Slack side of Kerma Support: the team answers operators from Slack.
+//   Events API (message in a ticket thread) and Interactivity (buttons, the answer form) both point here.
+//   Every request is checked with SLACK_SIGNING_SECRET. Slack gets its answer at once; the work runs after.
+//   A thread reply stays internal until someone presses "Send to operator".
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const SB_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? (() => { try { return String(Object.values(JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}"))[0] ?? ""); } catch { return ""; } })();
+const SITE = "https://kerma-support.vercel.app";
+const db = createClient(SB_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+const enc = new TextEncoder();
+const ok = (body: unknown = "", status = 200) => new Response(typeof body === "string" ? body : JSON.stringify(body), { status, headers: { "Content-Type": typeof body === "string" ? "text/plain" : "application/json" } });
+const later = (p: Promise<unknown>) => { const w = (globalThis as unknown as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (w) w.waitUntil(p.catch((e) => console.error("slack-events", e instanceof Error ? e.message : e))); else p.catch(() => {}); };
+
+async function signed(req: Request, raw: string) {
+  const secret = (Deno.env.get("SLACK_SIGNING_SECRET") ?? "").trim();
+  const ts = req.headers.get("x-slack-request-timestamp") ?? "", sig = req.headers.get("x-slack-signature") ?? "";
+  if (!secret || !ts || !sig || Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false;
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(`v0:${ts}:${raw}`)));
+  const mine = "v0=" + [...mac].map((b) => b.toString(16).padStart(2, "0")).join("");
+  if (mine.length !== sig.length) return false;
+  let diff = 0;
+  for (let i = 0; i < mine.length; i++) diff |= mine.charCodeAt(i) ^ sig.charCodeAt(i);
+  return diff === 0;
+}
+async function setting(key: string) { const { data } = await db.from("support_settings").select("value").eq("key", key).maybeSingle(); return data?.value ?? null; }
+async function slack(method: string, body: Record<string, unknown>) {
+  const token = (Deno.env.get("SUPPORT_SLACK_BOT_TOKEN") ?? "").trim();
+  const r = await fetch(`https://slack.com/api/${method}`, { method: "POST", headers: { "Content-Type": "application/json; charset=utf-8", Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({})) as Record<string, unknown>;
+  if (!d.ok) console.error("slack " + method, d.error, JSON.stringify(d.response_metadata ?? "").slice(0, 300));
+  return d;
+}
+const names = new Map<string, string>();
+async function who(user: string) {
+  if (names.has(user)) return names.get(user)!;
+  const d = await slack("users.info", { user });
+  const u = d.user as { real_name?: string; name?: string; profile?: { display_name?: string; real_name?: string } } | undefined;
+  const n = u?.profile?.real_name || u?.real_name || u?.profile?.display_name || u?.name || "Kerma team";
+  names.set(user, n);
+  return n;
+}
+const num = (n: number) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
+function ticketText(ref: string, t: Record<string, unknown>, opLabel: string) {
+  const p = String(t.priority);
+  const icon = p === "P1" ? ":red_circle:" : p === "P2" ? ":large_orange_circle:" : p === "P3" ? ":large_blue_circle:" : ":white_check_mark:";
+  return [
+    `${icon} *${p === "AUTO" ? "Answered by assistant" : p}* · ${ref} · ${t.label}${t.status === "closed" ? " · *closed*" : ""}`,
+    `Operator: ${opLabel} · ${t.user_email}`,
+    t.round_id ? `Round \`${String(t.round_id).slice(0, 8)}\` · status ${t.status}${t.owed ? ` · owed ${num(Number(t.owed))} ${t.currency}` : ""}` : `No round ID · ${t.status}`,
+    t.internal ? `Why: ${t.internal}` : "",
+  ].filter(Boolean).join("\n");
+}
+function ticketBlocks(ref: string, t: Record<string, unknown>, opLabel: string) {
+  const open = t.status !== "closed";
+  const btn = (text: string, action_id: string, style?: string) => ({ type: "button", text: { type: "plain_text", text }, action_id, value: ref, ...(style ? { style } : {}) });
+  const actions: Record<string, unknown>[] = [];
+  if (open && t.draft) actions.push(btn("Send proposed answer", "send_draft", "primary"));
+  if (open) actions.push(btn("Write answer", "write_answer", t.draft ? undefined : "primary"));
+  if (open) actions.push(btn("Assign to me", "assign_me"));
+  actions.push(open ? btn("Close", "close") : btn("Reopen", "reopen"));
+  actions.push({ type: "button", text: { type: "plain_text", text: "Console" }, url: `${SITE}/console?t=${ref}`, action_id: "console" });
+  return [
+    { type: "section", text: { type: "mrkdwn", text: ticketText(ref, t, opLabel).slice(0, 2900) } },
+    ...(t.question ? [{ type: "context", elements: [{ type: "mrkdwn", text: ("*Operator:* " + String(t.question)).slice(0, 2900) }] }] : []),
+    ...(t.draft ? [{ type: "section", text: { type: "mrkdwn", text: ("*Proposed answer:*\n" + String(t.draft)).slice(0, 2900) } }] : []),
+    ...(t.assignee ? [{ type: "context", elements: [{ type: "mrkdwn", text: `Assigned to ${t.assignee}` }] }] : []),
+    { type: "actions", elements: actions },
+    { type: "context", elements: [{ type: "mrkdwn", text: "Reply in this thread to talk to the team. Replies stay internal until you press *Send to operator*." }] },
+  ];
+}
+async function ticket(ref: string) { const { data } = await db.from("support_tickets").select("*").eq("ref", ref).maybeSingle(); return data as Record<string, unknown> | null; }
+async function refresh(ref: string) {
+  const t = await ticket(ref);
+  const ch = await setting("slack_channel");
+  if (!t || !t.slack_ts || !ch) return;
+  const { data: op } = await db.from("support_operators").select("label").eq("key", t.operator_key).maybeSingle();
+  const label = op?.label ?? String(t.operator_key);
+  await slack("chat.update", { channel: ch, ts: t.slack_ts, text: ticketText(String(t.ref), t, label), blocks: ticketBlocks(String(t.ref), t, label) });
+}
+async function say(t: Record<string, unknown>, text: string, broadcast = false) {
+  const ch = await setting("slack_channel");
+  if (ch && t.slack_ts) await slack("chat.postMessage", { channel: ch, thread_ts: t.slack_ts, text, ...(broadcast ? { reply_broadcast: true } : {}) });
+}
+// The one way an answer reaches the operator from Slack: shows in their Support Center, same as a console answer
+async function answer(t: Record<string, unknown>, text: string, by: string) {
+  const now = new Date().toISOString();
+  const id = Number(t.id);
+  await db.from("support_tickets").update({ reply: text.slice(0, 4000), draft: null, updated_at: now, ...(t.first_response_at ? {} : { first_response_at: now }) }).eq("id", id);
+  await db.from("support_ticket_events").insert({ ticket_id: id, actor: by, event: "reply", detail: { text: text.slice(0, 4000), via: "slack" } });
+  if (t.question) {
+    await db.from("support_kb").upsert({ slug: `learned-${id}`, title: String(t.question).slice(0, 160), body: `Operator question: ${t.question}\nAnswer approved by ${by}: ${text.slice(0, 4000)}`, audience: "operator", tags: ["learned"], source_url: `${SITE}/console?t=${t.ref}`, active: true, updated_at: now }, { onConflict: "slug" });
+  }
+}
+async function setStatus(t: Record<string, unknown>, to: string, by: string) {
+  if (t.status === to) return;
+  await db.from("support_tickets").update({ status: to, closed_at: to === "closed" ? new Date().toISOString() : null, updated_at: new Date().toISOString() }).eq("id", t.id);
+  await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: by, event: "status", detail: { from: t.status, to, via: "slack" } });
+}
+
+// A message in a ticket thread written by a person: keep it as an internal note and offer to send it
+async function onMessage(e: Record<string, unknown>) {
+  if (e.bot_id || e.subtype || !e.thread_ts || e.thread_ts === e.ts || !e.user || !String(e.text ?? "").trim()) return;
+  if (e.channel !== (await setting("slack_channel"))) return;
+  const { data: t } = await db.from("support_tickets").select("*").eq("slack_ts", String(e.thread_ts)).maybeSingle();
+  if (!t) return;
+  const by = await who(String(e.user));
+  const text = String(e.text).replace(/<@[A-Z0-9]+>/g, "").trim();
+  const { data: note } = await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: by, event: "note", detail: { text, via: "slack", slack_ts: e.ts } }).select("id").single();
+  const { data: op } = await db.from("support_operators").select("label").eq("key", t.operator_key).maybeSingle();
+  await slack("chat.postMessage", { channel: e.channel, thread_ts: e.thread_ts, text: `Send this to ${op?.label ?? "the operator"}?`, blocks: [
+    { type: "context", elements: [{ type: "mrkdwn", text: `Internal note from ${by}. Send it to *${op?.label ?? "the operator"}* as the answer?` }] },
+    { type: "actions", elements: [
+      { type: "button", text: { type: "plain_text", text: "Send to operator" }, style: "primary", action_id: "send_note", value: `${t.ref}|${note?.id}`, confirm: { title: { type: "plain_text", text: "Send to operator?" }, text: { type: "mrkdwn", text: text.slice(0, 280) }, confirm: { type: "plain_text", text: "Send" }, deny: { type: "plain_text", text: "Cancel" } } },
+      { type: "button", text: { type: "plain_text", text: "Keep internal" }, action_id: "keep_note", value: `${t.ref}|${note?.id}` },
+    ] },
+  ] });
+}
+
+async function onAction(p: Record<string, unknown>) {
+  const a = ((p.actions as Record<string, unknown>[]) ?? [])[0] ?? {};
+  const id = String(a.action_id ?? ""), value = String(a.value ?? "");
+  const user = (p.user as { id?: string })?.id ?? "";
+  const by = user ? await who(user) : "Kerma team";
+  const ch = (p.channel as { id?: string })?.id ?? (await setting("slack_channel"));
+  const msg = p.message as { ts?: string } | undefined;
+  if (id === "send_note" || id === "keep_note") {
+    const [ref, noteId] = value.split("|");
+    const t = await ticket(ref);
+    if (!t || !msg?.ts) return;
+    if (id === "keep_note") { await slack("chat.update", { channel: ch, ts: msg.ts, text: "Kept internal", blocks: [{ type: "context", elements: [{ type: "mrkdwn", text: `:lock: Kept internal by ${by}` }] }] }); return; }
+    const { data: n } = await db.from("support_ticket_events").select("detail").eq("id", Number(noteId)).maybeSingle();
+    const d = (n?.detail ?? {}) as { text?: string; sent?: boolean };
+    if (!d.text) return;
+    if (d.sent) return; // pressed twice: the operator gets it once
+    await db.from("support_ticket_events").update({ detail: { ...d, sent: true } }).eq("id", Number(noteId));
+    await answer(t, d.text, by);
+    await slack("chat.update", { channel: ch, ts: msg.ts, text: "Sent to operator", blocks: [{ type: "context", elements: [{ type: "mrkdwn", text: `:white_check_mark: Sent to the operator by ${by}` }] }] });
+    await refresh(ref);
+    return;
+  }
+  const t = await ticket(value);
+  if (!t) return;
+  if (id === "send_draft") {
+    if (!t.draft) return;
+    await answer(t, String(t.draft), by);
+    await say(t, `:white_check_mark: ${by} sent the proposed answer to the operator:\n> ${String(t.draft).slice(0, 1500).replace(/\n/g, "\n> ")}`);
+  } else if (id === "assign_me") {
+    await db.from("support_tickets").update({ assignee: by, updated_at: new Date().toISOString() }).eq("id", t.id);
+    await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: by, event: "assigned", detail: { to: by, via: "slack" } });
+    await say(t, `:bust_in_silhouette: ${by} took this`);
+  } else if (id === "close" || id === "reopen") {
+    await setStatus(t, id === "close" ? "closed" : "open", by);
+    await say(t, id === "close" ? `:lock: Closed by ${by}` : `:unlock: Reopened by ${by}`);
+  }
+  await refresh(String(t.ref));
+}
+
+async function onSubmit(p: Record<string, unknown>) {
+  const v = p.view as { private_metadata?: string; state?: { values?: Record<string, Record<string, { value?: string; selected_options?: { value: string }[] }>> } };
+  const ref = String(v.private_metadata ?? "");
+  const text = String(v.state?.values?.answer?.text?.value ?? "").trim();
+  const close = (v.state?.values?.after?.close?.selected_options ?? []).some((o) => o.value === "close");
+  const t = await ticket(ref);
+  if (!t || !text) return;
+  const by = await who((p.user as { id?: string })?.id ?? "");
+  await answer(t, text, by);
+  if (close) await setStatus(t, "closed", by);
+  await say(t, `:white_check_mark: ${by} answered the operator${close ? " and closed the request" : ""}:\n> ${text.slice(0, 1500).replace(/\n/g, "\n> ")}`);
+  await refresh(ref);
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return ok("Kerma Support Slack endpoint", 200);
+  const raw = await req.text();
+  if (!(await signed(req, raw))) return ok("bad signature", 401);
+  const type = req.headers.get("content-type") ?? "";
+  if (type.includes("application/json")) {
+    const b = JSON.parse(raw) as Record<string, unknown>;
+    if (b.type === "url_verification") return ok({ challenge: b.challenge });
+    if (b.type === "event_callback") {
+      const eid = String(b.event_id ?? "");
+      if (eid) { const { error } = await db.from("support_slack_events").insert({ event_id: eid }); if (error) return ok(); } // already seen: a Slack retry
+      const e = (b.event ?? {}) as Record<string, unknown>;
+      if (e.type === "message") later(onMessage(e));
+    }
+    return ok();
+  }
+  // Interactivity: buttons and the answer form arrive form encoded
+  const p = JSON.parse(new URLSearchParams(raw).get("payload") ?? "{}") as Record<string, unknown>;
+  if (p.type === "block_actions") {
+    const a = ((p.actions as Record<string, unknown>[]) ?? [])[0] ?? {};
+    if (a.action_id === "console") return ok();
+    if (a.action_id === "write_answer") {
+      // the form has to open within 3 seconds of the click, so this runs before Slack gets its answer
+      const t = await ticket(String(a.value ?? ""));
+      if (t) await slack("views.open", { trigger_id: p.trigger_id, view: {
+        type: "modal", callback_id: "answer", private_metadata: t.ref, title: { type: "plain_text", text: `Answer ${t.ref}` }, submit: { type: "plain_text", text: "Send to operator" }, close: { type: "plain_text", text: "Cancel" },
+        blocks: [
+          { type: "context", elements: [{ type: "mrkdwn", text: (`*${t.label}*\n` + String(t.question ?? t.reply ?? "")).slice(0, 2900) }] },
+          { type: "input", block_id: "answer", label: { type: "plain_text", text: "Answer for the operator" }, element: { type: "plain_text_input", action_id: "text", multiline: true, ...(t.draft ? { initial_value: String(t.draft).slice(0, 2900) } : {}) } },
+          { type: "input", block_id: "after", optional: true, label: { type: "plain_text", text: "After sending" }, element: { type: "checkboxes", action_id: "close", options: [{ text: { type: "plain_text", text: "Close the request" }, value: "close" }] } },
+        ],
+      } });
+      return ok();
+    }
+    later(onAction(p));
+    return ok();
+  }
+  if (p.type === "view_submission") { later(onSubmit(p)); return ok(); }
+  return ok();
+});
