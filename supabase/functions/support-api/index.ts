@@ -152,6 +152,7 @@ const REASON: Record<string, string> = {
   "Transaction verification failed": "the operator wallet could not verify the credit request.",
   PLAYER_UNAUTHORIZED: "the operator wallet no longer recognised the player.",
 };
+const gameName = (g: string | null) => (g ?? "the game").split(/[-_]/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
 const num = (n: number) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
 const utc = (s: string | null) => (s ? new Date(s).toISOString().replace("T", " ").slice(0, 16) + " UTC" : "unknown time");
 async function burst(r: Round) {
@@ -166,25 +167,25 @@ async function classify(r: Round): Promise<Verdict> {
   const bets = r.tx.filter((t) => t.type === "withdraw" && t.status === "finished").reduce((a, t) => a + Number(t.amount), 0);
   const cur = r.tx[0]?.currency ?? "";
   const dep = [...r.tx].reverse().find((t) => t.type === "deposit");
-  if (r.status === "finished") return { kind: "paid", priority: "AUTO", label: "Paid correctly", close: true, reply: `I checked round ${short} on ${r.game}. It finished at ${utc(r.completed_at_bo)}: bet ${num(bets)} ${cur}, win ${num(dep?.amount ?? 0)} ${cur}, and your wallet confirmed the credit. The payout was correct, so I'm closing this conversation. The full round history is in the ticket as proof.` };
+  if (r.status === "finished") return { kind: "paid", priority: "AUTO", label: "Paid correctly", close: true, reply: `I checked round ${short} on ${gameName(r.game)}. It finished at ${utc(r.completed_at_bo)}: bet ${num(bets)} ${cur}, win ${num(dep?.amount ?? 0)} ${cur}, and your wallet confirmed the credit. The payout was correct, so I'm closing this conversation. The full round history is in the ticket as proof.` };
   if (r.status === "unpaid") {
     const win = Number(dep?.amount ?? 0), why = dep?.answer ?? "";
     const late = r.completed_at_bo && r.created_at_bo && new Date(r.completed_at_bo).getTime() - new Date(r.created_at_bo).getTime() > 82000000;
-    if (win === 0) return { kind: "loss", priority: "AUTO", label: "Loss, nothing owed", close: true, internal: "Status unpaid only because the zero close was refused. Nothing to credit.", reply: `Round ${short} on ${r.game} was a losing round: bet ${num(bets)} ${cur}, win 0. Kerma sent the round close to your wallet at ${utc(r.completed_at_bo)} and it was refused (${why}). No money is owed to the player. The full round history is in the ticket; I'm closing this conversation.` };
+    if (win === 0) return { kind: "loss", priority: "AUTO", label: "Loss, nothing owed", close: true, internal: "Status unpaid only because the zero close was refused. Nothing to credit.", reply: `Round ${short} on ${gameName(r.game)} was a losing round: bet ${num(bets)} ${cur}, win 0. Kerma sent the round close to your wallet at ${utc(r.completed_at_bo)} and it was refused (${why}). No money is owed to the player. The full round history is in the ticket; I'm closing this conversation.` };
     const x = bets ? win / bets : 0, big = x >= 1000, b = await burst(r);
     const inc = b >= 5 ? `${r.wallet}/${r.operator}/${new Date(r.completed_at_bo ?? 0).toISOString().slice(0, 13)}` : undefined;
     const priority = big || inc ? "P2" : "P3";
     return {
       kind: "win_refused", priority, label: inc ? "Win refused, part of a wallet incident" : "Win refused by operator wallet", close: false, owed: win, currency: cur, incident: inc,
       internal: (big ? `Win is ${Math.round(x).toLocaleString("en-US")}x the bet, over the 1,000x line: a person checks the replay and RNG state first. ` : `Win is ${Math.round(x * 100) / 100}x the bet. `) + (inc ? `${b} refused credits on ${r.operator} within 15 minutes: one wallet incident, tickets grouped.` : ""),
-      reply: `Round ${short} on ${r.game} ended with a win of ${num(win)} ${cur} (bet ${num(bets)} ${cur}). Kerma sent the credit to your wallet${late ? " when the round was closed automatically after 24 hours" : ` at ${utc(r.completed_at_bo)}`}, and ${REASON[why] ?? `the wallet refused it: ${why}.`} I've opened a ticket (${priority === "P2" ? "P2, first answer within 1 hour" : "P3, first answer within 4 hours"}) and our team will come back to you on how the credit is settled.`,
+      reply: `Round ${short} on ${gameName(r.game)} ended with a win of ${num(win)} ${cur} (bet ${num(bets)} ${cur}). Kerma sent the credit to your wallet${late ? " when the round was closed automatically after 24 hours" : ` at ${utc(r.completed_at_bo)}`}, and ${REASON[why] ?? `the wallet refused it: ${why}.`} I've opened a request for you. Our team answers within ${priority === "P2" ? "1 hour" : "4 hours"} on how the credit is settled.`,
     };
   }
   if (r.status === "failed") {
     const reason = r.fail_reason ?? "", timeout = /timed out/i.test(reason);
-    return { kind: "failed", priority: "AUTO", label: "Bet not taken", close: true, reply: `Round ${short} on ${r.game} did not go through: ${timeout ? "your wallet did not answer the bet request in time" : /no wagers/.test(reason) ? "no bet was placed in the round, so it was closed after 24 hours" : "the bet request to your wallet failed"}. The bet of ${num(bets || Number(r.tx[0]?.amount) || 0)} ${cur} was cancelled, so the player was not charged. I'm closing this conversation; reply here if the player's balance shows otherwise.` };
+    return { kind: "failed", priority: "AUTO", label: "Bet not taken", close: true, reply: `Round ${short} on ${gameName(r.game)} did not go through: ${timeout ? "your wallet did not answer the bet request in time" : /no wagers/.test(reason) ? "no bet was placed in the round, so it was closed after 24 hours" : "the bet request to your wallet failed"}. The bet of ${num(bets || Number(r.tx[0]?.amount) || 0)} ${cur} was cancelled, so the player was not charged. I'm closing this conversation; reply here if the player's balance shows otherwise.` };
   }
-  if (r.status === "started") return { kind: "open_round", priority: "P4", label: "Round still running", close: false, reply: `Round ${short} on ${r.game} is still open. Rounds that stay open are closed automatically after 24 hours; I'll check it again then and come back to you.` };
+  if (r.status === "started") return { kind: "open_round", priority: "P4", label: "Round still running", close: false, reply: `Round ${short} on ${gameName(r.game)} is still open. Rounds that stay open are closed automatically after 24 hours; I'll check it again then and come back to you.` };
   return { kind: "other", priority: "P4", label: `Status ${r.status}`, close: false, reply: `Round ${short} has status ${r.status}. A colleague will look at it.` };
 }
 
@@ -376,7 +377,7 @@ Deno.serve(async (req) => {
         return json({ lang, ticket: tk.ref, priority: "P2", status: "open", label: row.label, reply });
       }
       if (!m) {
-        const reply = await say("To check this I need the round ID from your back office (36 characters), plus the player ID and the time in UTC. The clock on this ticket is paused until you send it.", lang);
+        const reply = await say("To check this I need the round ID from your back office (36 characters), plus the player ID and the time in UTC. We continue as soon as you send it.", lang);
         const row = { operator_key: s.op, user_email: s.email, kind: "missing_id", priority: "P4", status: "waiting_client", label: "Waiting for a round ID", reply };
         const tk = await open(row, { text });
         await note(tk.ref, row);

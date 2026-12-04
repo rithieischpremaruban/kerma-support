@@ -48,8 +48,11 @@
 .sugg{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 4px 37px}
 .sugg .chip{background:#fff;box-shadow:inset 0 0 0 1px var(--line2);height:auto;min-height:30px;padding:5px 12px;white-space:normal;text-align:left}
 .sugg .chip:hover{box-shadow:inset 0 0 0 1px var(--acc);color:var(--acc)}
-.rcard{background:#fff;border-radius:12px;padding:10px 12px;margin-top:10px;display:grid;grid-template-columns:repeat(3,auto);gap:2px 18px;justify-content:start;font-size:13px;white-space:normal}
-.rcard dt{color:var(--ink3);font-size:11.5px}.rcard dd{margin:0;font-weight:600}
+.rcard{background:#fff;border-radius:12px;padding:10px 12px;margin-top:10px;display:flex;flex-wrap:wrap;gap:8px 22px;font-size:13px;white-space:normal}
+.rcard div{display:flex;flex-direction:column}
+.rcard span{color:var(--ink3);font-size:11.5px}.rcard b{font-weight:600}
+.composer textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:640px){.demo-bar .ex{flex-wrap:nowrap;overflow-x:auto;margin-left:0;width:100%;scrollbar-width:none}.sc-head h1{font-size:24px}}
 .steps{list-style:none;margin:0 0 18px;padding:0;display:flex;gap:6px}
 .steps li{flex:1;font-size:12px;color:var(--ink3);padding-top:8px;border-top:3px solid var(--line2)}
 .steps li.on{color:var(--ink);border-color:var(--acc)}
@@ -103,6 +106,7 @@ try{const s=JSON.parse(localStorage.getItem("ks_session")||"null");if(s&&s.exp>D
 
 // Customer wording: no priorities, no internal codes
 const STATE={closed:"Solved",open:"We're on it",waiting_client:"Waiting for you",blocked:"On hold"};
+const gname=g=>String(g||"").split(/[-_]/).filter(Boolean).map(x=>x[0].toUpperCase()+x.slice(1)).join(" ");
 const state=s=>'<span class="state s-'+esc(s)+'">'+esc(STATE[s]||s)+"</span>";
 function eta(t){
   if(t.status==="waiting_client")return"We need a detail from you";
@@ -118,7 +122,8 @@ function roundCard(r){
   const dep=[...r.tx].reverse().find(t=>t.type==="deposit");
   const cur=(r.tx[0]&&r.tx[0].currency)||"";
   const out=r.status==="finished"?"Paid":r.status==="failed"?"Bet cancelled":r.status==="started"?"Still running":dep&&Number(dep.amount)>0?"Win not credited":"Loss";
-  return'<dl class="rcard"><dt>Game</dt><dt>Bet / win</dt><dt>Result</dt><dd>'+esc(r.game||"")+"</dd><dd>"+KS.num(bet)+" / "+KS.num(dep?dep.amount:0)+" "+esc(cur)+"</dd><dd>"+out+"</dd></dl>";
+  const it=(k,v)=>'<div><span>'+k+'</span><b>'+v+'</b></div>';
+  return'<div class="rcard">'+it("Game",esc(gname(r.game)))+it("Bet",KS.num(bet)+" "+esc(cur))+it("Win",KS.num(dep?dep.amount:0)+" "+esc(cur))+it("Result",out)+"</div>";
 }
 
 function msg(html,who,meta){
@@ -178,7 +183,7 @@ async function ask(text){
   if(d._status===401){expire();return;}
   if(d.error){msg(esc(d.error),"bot");return;}
   const tk=d.ticket&&!d.clarify?{status:d.status,first_response_due:d.status==="open"?new Date(Date.now()+({P1:15,P2:60,P3:240,P4:1440}[d.priority]||0)*60000).toISOString():null}:null;
-  const meta=tk?['<a href="#" data-ref="'+esc(d.ticket)+'">Request '+esc(d.ticket)+"</a>",state(d.status),eta(tk)].filter(Boolean).join(" · "):"";
+  const meta=tk?['<a href="#" data-ref="'+esc(d.ticket)+'">Request '+esc(d.ticket)+"</a>",state(d.status),eta(tk)].filter(Boolean).join(""):"";
   const m=msg(esc(d.reply)+roundCard(d.round),"bot",meta);
   const l=m.querySelector("a[data-ref]");if(l)l.onclick=e=>{e.preventDefault();openTicket(l.dataset.ref)};
   suggest(d.suggestions,!!d.clarify);
@@ -192,7 +197,7 @@ async function openTicket(ref){
   const st=t.status==="closed"?["done","done","done"]:t.status==="waiting_client"?["done","on",""]:["done","on",""];
   $("#pbody").innerHTML='<h2 style="margin:0 0 14px;font-size:21px;letter-spacing:-.02em">'+esc(t.label)+'</h2>'
    +'<ol class="steps"><li class="'+st[0]+'">Received</li><li class="'+st[1]+'">'+(t.status==="waiting_client"?"Waiting for you":"Being checked")+'</li><li class="'+st[2]+'">Solved</li></ol>'
-   +'<dl class="kv"><dt>Opened</dt><dd>'+KS.utc(t.created_at)+'</dd>'+(eta(t)?'<dt>Next</dt><dd>'+eta(t)+'</dd>':"")+(t.round_id?'<dt>Round</dt><dd class="mono">'+esc(t.round_id)+'</dd>':"")+(r?'<dt>Game</dt><dd>'+esc(r.game)+(r.brand?" · "+esc(r.brand):"")+'</dd>':"")+(t.owed?'<dt>Win not credited</dt><dd><b>'+KS.num(t.owed)+" "+esc(t.currency)+'</b></dd>':"")+'</dl>'
+   +'<dl class="kv"><dt>Opened</dt><dd>'+KS.utc(t.created_at)+'</dd>'+(eta(t)?'<dt>Next</dt><dd>'+eta(t)+'</dd>':"")+(t.round_id?'<dt>Round</dt><dd class="mono">'+esc(t.round_id)+'</dd>':"")+(r?'<dt>Game</dt><dd>'+esc(gname(r.game))+(r.brand?" · "+esc(r.brand):"")+'</dd>':"")+(t.owed?'<dt>Win not credited</dt><dd><b>'+KS.num(t.owed)+" "+esc(t.currency)+'</b></dd>':"")+'</dl>'
    +'<div class="note"><b>Answer</b><br>'+esc(t.reply||"")+'</div>'
    +(r&&r.tx&&r.tx.length?'<h3 style="margin:22px 0 6px;font-size:15px">Round history</h3>'+KS.txTable(r.tx):"")
    +'<h3 style="margin:22px 0 10px;font-size:15px">History</h3><ul class="timeline">'+(d.events||[]).map(e=>'<li><div>'+esc(e.text)+'</div><div class="when">'+KS.utc(e.at)+"</div></li>").join("")+"</ul>";
