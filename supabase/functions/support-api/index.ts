@@ -321,15 +321,19 @@ Deno.serve(async (req) => {
       if (!s || !s.op) return json({ error: "Your session ended. Please sign in again." }, 401);
       const { data: op } = await db.from("support_operators").select("*").eq("key", s.op).single();
       if (a === "mytickets") {
-        const { data } = await db.from("support_tickets").select("ref, round_id, priority, status, label, created_at, updated_at, first_response_due").eq("operator_key", s.op).order("created_at", { ascending: false }).limit(50);
-        return json({ tickets: data ?? [] });
+        const { data } = await db.from("support_tickets").select("id, ref, round_id, priority, status, label, question, created_at, updated_at, first_response_due").eq("operator_key", s.op).order("created_at", { ascending: false }).limit(50);
+        const ids = (data ?? []).map((t) => t.id);
+        const { data: cev } = ids.length ? await db.from("support_ticket_events").select("ticket_id, detail").in("ticket_id", ids).eq("event", "created") : { data: [] };
+        const asked = new Map((cev ?? []).map((e) => [e.ticket_id, String((e.detail as { text?: string })?.text ?? "")]));
+        return json({ tickets: (data ?? []).map((t) => ({ ...t, id: undefined, question: undefined, title: (asked.get(t.id) || t.question || t.label || "Request").replace(/\s+/g, " ").trim().slice(0, 90) })) });
       }
       if (a === "ticket") {
         const { data: t } = await db.from("support_tickets").select("id, ref, round_id, priority, status, label, reply, owed, currency, created_at, updated_at, closed_at, first_response_due").eq("operator_key", s.op).eq("ref", String(body.ref ?? "")).maybeSingle();
         if (!t) return json({ error: "Ticket not found." }, 404);
         const { data: ev } = await db.from("support_ticket_events").select("at, event, detail").eq("ticket_id", t.id).in("event", ["created", "status", "reply"]).order("at");
         const { data: r } = t.round_id ? await db.from("support_rounds_cache").select("game, brand, status, tx").eq("round_id", t.round_id).maybeSingle() : { data: null };
-        return json({ ticket: { ...t, id: undefined }, round: r, events: (ev ?? []).map((e) => ({ at: e.at, event: e.event, text: e.event === "status" ? `Status changed to ${(e.detail as { to?: string })?.to}` : e.event === "reply" ? (e.detail as { text?: string })?.text : "Ticket opened" })) });
+        const firstAsk = (ev ?? []).find((e) => e.event === "created");
+        return json({ ticket: { ...t, id: undefined, asked: String((firstAsk?.detail as { text?: string })?.text ?? "") }, round: r, events: (ev ?? []).map((e) => ({ at: e.at, event: e.event, text: e.event === "status" ? `Status changed to ${(e.detail as { to?: string })?.to}` : e.event === "reply" ? (e.detail as { text?: string })?.text : "Request opened" })) });
       }
       if (!dry) { const lim = await rateLimit(s.email, s.op); if (lim) return json({ error: lim }, 429); }
       const me = s;
