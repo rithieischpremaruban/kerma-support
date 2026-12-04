@@ -329,6 +329,22 @@ Deno.serve(async (req) => {
       await slack(ticketText(tk.ref, row, op.label));
       return json({ ticket: tk.ref, priority: v.priority, status: row.status, label: v.label, reply: v.reply, proof: v.close && v.kind !== "failed", source, round: { game: round.game, status: round.status, brand: round.brand, tx: round.tx } });
     }
+    if (a === "kb_list" || a === "kb_save") {
+      const me = await staff(req);
+      if (!me) return json({ error: "Kerma team sign in needed." }, 401);
+      if (a === "kb_list") {
+        const { data } = await db.from("support_kb").select("id, slug, title, body, audience, tags, source_url, active, updated_at").order("updated_at", { ascending: false });
+        return json({ entries: data ?? [] });
+      }
+      const e = (body.entry ?? {}) as Record<string, unknown>;
+      const title = String(e.title ?? "").trim().slice(0, 200), text = String(e.body ?? "").trim().slice(0, 6000);
+      if (!title || !text) return json({ error: "Title and text are needed." }, 400);
+      const row = { title, body: text, audience: e.audience === "internal" ? "internal" : "operator", active: e.active !== false, updated_at: new Date().toISOString() };
+      if (e.id) { const { error } = await db.from("support_kb").update(row).eq("id", Number(e.id)); if (error) throw new Error(error.message); }
+      else { const { error } = await db.from("support_kb").insert({ ...row, slug: `team-${Date.now().toString(36)}`, tags: ["team"] }); if (error) throw new Error(error.message); }
+      await slack(`:books: Knowledge base ${e.id ? "updated" : "new entry"} by ${me.name}: ${title}`);
+      return json({ ok: true });
+    }
     if (a === "console" || a === "update") {
       const me = await staff(req);
       if (!me) return json({ error: "Kerma team sign in needed." }, 401);

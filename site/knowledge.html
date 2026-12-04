@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Knowledge · Kerma Support</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css"></head>
+<body>
+<main class="wrap glow">
+  <div class="page-head" style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
+    <div><span class="eyebrow">Knowledge · Kerma only</span><h1>What the assistant knows</h1><p>Every answer the assistant gives comes from these entries. Fix a wrong one here and the next answer is right.</p></div>
+    <div style="display:flex;gap:8px;align-items:center"><button class="btn sm dark" id="new">New entry</button></div>
+  </div>
+  <div class="card" style="padding:14px">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:4px 4px 12px">
+      <div class="chips" id="filters"></div>
+      <div class="field" style="width:min(280px,100%);padding:2px 6px 2px 12px"><label class="sr" for="q">Search</label><input id="q" placeholder="Search title or text"></div>
+    </div>
+    <div class="list" id="list"><div class="empty">Loading…</div></div>
+  </div>
+</main>
+<div class="scrim" id="scrim"></div>
+<aside class="panel" id="panel" aria-label="Knowledge entry" aria-hidden="true">
+  <div class="ph"><b id="ptitle" style="font-size:14px">Entry</b><button class="btn ghost" id="pclose" style="margin-left:auto">Close</button></div>
+  <div class="pb">
+    <label class="lbl" for="etitle">Title</label><input id="etitle" class="inp" placeholder="e.g. Max bet on Kerma Blackjack">
+    <label class="lbl" for="ebody" style="margin-top:12px">Text the assistant may use</label><textarea id="ebody" class="inp" rows="12" placeholder="Write the facts in plain English. Only what is true for every operator."></textarea>
+    <div class="grid g2" style="gap:10px;margin-top:12px">
+      <div><label class="lbl" for="eaud">Who may see it</label><select id="eaud" class="sel"><option value="operator">Assistant uses it for operators</option><option value="internal">Internal only, not used in answers</option></select></div>
+      <div><label class="lbl" for="eact">Status</label><select id="eact" class="sel"><option value="1">On</option><option value="0">Off, the assistant ignores it</option></select></div>
+    </div>
+    <p class="small muted" id="emeta" style="margin-top:12px"></p>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn dark" id="save">Save</button></div>
+  </div>
+</aside>
+<script src="/assets/app.js"></script>
+<script>
+KS.shell("/knowledge");
+const $=KS.$,esc=KS.esc;
+let E=[],F="on",Q="",cur=null;
+const FILTERS=[["on","On"],["learned","Learned from answers"],["off","Off"],["all","All"]];
+FILTERS.forEach(([k])=>{const b=document.createElement("button");b.className="chip";b.dataset.k=k;b.onclick=()=>{F=k;draw()};$("#filters").appendChild(b)});
+const src=e=>(e.tags||[]).includes("learned")?"Learned":(e.tags||[]).includes("team")?"Team":e.source_url&&/atlassian/.test(e.source_url)?"Confluence":e.source_url&&/google/.test(e.source_url)?"Math sheet":"Kerma";
+const match=e=>F==="all"?true:F==="off"?!e.active:F==="learned"?(e.tags||[]).includes("learned"):e.active;
+async function load(){const d=await KS.staffApi({action:"kb_list"});if(d.error){$("#list").innerHTML='<div class="alert">'+esc(d.error)+"</div>";return;}E=d.entries||[];draw();}
+function draw(){
+  document.querySelectorAll("#filters .chip").forEach(b=>{const k=b.dataset.k,o=F;F=k;const n=E.filter(match).length;F=o;b.textContent=FILTERS.find(f=>f[0]===k)[1]+" · "+n;b.setAttribute("aria-pressed",k===F)});
+  const q=Q.toLowerCase();const L=E.filter(match).filter(e=>!q||(e.title+" "+e.body).toLowerCase().includes(q));
+  $("#list").innerHTML=L.length?L.map(e=>'<button class="row" data-id="'+e.id+'"><span><span class="tag '+(e.active?(e.audience==="internal"?"P3":"AUTO"):"P1")+'">'+esc(e.active?src(e):"Off")+'</span></span><span><div class="t1">'+esc(e.title)+'</div><div class="t2">'+esc(e.body.slice(0,140))+(e.body.length>140?"…":"")+'</div></span><span class="small muted">'+KS.ago(e.updated_at)+"</span></button>").join(""):'<div class="empty"><b>Nothing here</b>No entry matches this view.</div>';
+  document.querySelectorAll("#list .row").forEach(r=>r.onclick=()=>open(E.find(e=>e.id===Number(r.dataset.id))));
+}
+function open(e){
+  cur=e||null;$("#ptitle").textContent=e?"Edit entry":"New entry";
+  $("#etitle").value=e?e.title:"";$("#ebody").value=e?e.body:"";$("#eaud").value=e?e.audience:"operator";$("#eact").value=e&&!e.active?"0":"1";
+  $("#emeta").innerHTML=e?("Source: "+esc(src(e))+" · updated "+KS.ago(e.updated_at)+(e.source_url?' · <a href="'+esc(e.source_url)+'" target="_blank" rel="noopener">original</a>':"")):"New entries are used by the assistant right away.";
+  show(true);setTimeout(()=>$("#etitle").focus(),50);
+}
+function show(o){$("#panel").classList.toggle("open",o);$("#scrim").classList.toggle("open",o);$("#panel").setAttribute("aria-hidden",!o);if(!o)cur=null;}
+$("#save").onclick=async()=>{const b=$("#save");b.disabled=true;const d=await KS.staffApi({action:"kb_save",entry:{id:cur&&cur.id,title:$("#etitle").value,body:$("#ebody").value,audience:$("#eaud").value,active:$("#eact").value==="1"}});b.disabled=false;if(d.error){KS.toast(d.error);return;}KS.toast("Saved");show(false);load();};
+$("#new").onclick=()=>open(null);
+$("#pclose").onclick=()=>show(false);$("#scrim").onclick=()=>show(false);document.addEventListener("keydown",e=>{if(e.key==="Escape")show(false)});
+$("#q").oninput=e=>{Q=e.target.value;draw()};
+KS.gate(load);
+</script>
+</body></html>

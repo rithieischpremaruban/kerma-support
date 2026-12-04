@@ -8,7 +8,7 @@ Live: https://kerma-support.vercel.app (Kerma team only, one time code by email)
 
 | Folder | What | Hosted on |
 | --- | --- | --- |
-| `site/` | Static site: overview, client portal, support console, insights | Vercel project `kerma-support` |
+| `site/` | Static site: overview, client portal, support console, knowledge, insights | Vercel project `kerma-support` |
 | `supabase/functions/support-api/` | The whole backend in one edge function | Supabase project `kerma-support` (iuaugijqqnzfsrjebdxh), function `support-api`, JWT verification off (own tokens) |
 | `supabase/eval/cases.json` | Test set for the assistant (24 cases, EN, ES, PT) | run from the browser against the live API |
 
@@ -24,7 +24,7 @@ Live: https://kerma-support.vercel.app (Kerma team only, one time code by email)
    - round of another wallet: blocked and logged
    - round not readable: P3 manual check
 4. Incidents (game down for several players) become P2.
-5. Questions: with `review_mode` on, the draft waits in the console; the team sends it, and every sent answer is saved to the knowledge base.
+5. Questions: with `review_mode` on, the draft waits in the console; the team sends it, and every sent answer is saved to the knowledge base. The Knowledge page (`/knowledge`) lets the team edit, add or switch off entries.
 6. Replies are translated into the operator's language; numbers, IDs and amounts stay unchanged.
 7. Every new ticket and every status change is posted to Slack.
 
@@ -78,4 +78,4 @@ supabase functions deploy support-api --project-ref iuaugijqqnzfsrjebdxh --no-ve
 - Summary of RTP and max win per game from the math team.
 - Bet limits per operator and currency.
 - Decisions: who re-sends refused wins, automatic retry, compensation policy.
-- Console pages to edit the knowledge base and manage operators.
+- Console page to manage operators and the people allowed to open tickets.
