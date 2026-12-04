@@ -1,0 +1,69 @@
+name: Deploy and eval
+
+# On every push to main: deploy the backend and the site, then run the eval set.
+# Needs these repository secrets: SUPABASE_ACCESS_TOKEN, VERCEL_TOKEN, EVAL_KEY.
+# A job whose secret is missing is skipped instead of failing.
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/**", "site/**", "scripts/**", ".github/workflows/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  SUPABASE_PROJECT_REF: iuaugijqqnzfsrjebdxh
+  VERCEL_ORG_ID: team_Z14cc5UHAhGLc60lDgrIqgdu
+  VERCEL_PROJECT_ID: prj_gLlECpGj6b15TsWjQaxIqpVgxah9
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip without token
+        if: env.SUPABASE_ACCESS_TOKEN == ''
+        run: echo "SUPABASE_ACCESS_TOKEN not set, backend deploy skipped"
+      - uses: supabase/setup-cli@v1
+        if: env.SUPABASE_ACCESS_TOKEN != ''
+        with:
+          version: latest
+      - name: Deploy support-api
+        if: env.SUPABASE_ACCESS_TOKEN != ''
+        run: supabase functions deploy support-api --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt
+
+  site:
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip without token
+        if: env.VERCEL_TOKEN == ''
+        run: echo "VERCEL_TOKEN not set, site deploy skipped"
+      - name: Deploy site to production
+        if: env.VERCEL_TOKEN != ''
+        working-directory: site
+        run: npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
+
+  eval:
+    needs: backend
+    runs-on: ubuntu-latest
+    env:
+      EVAL_KEY: ${{ secrets.EVAL_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Skip without key
+        if: env.EVAL_KEY == ''
+        run: echo "EVAL_KEY not set, eval skipped"
+      - name: Run eval set
+        if: env.EVAL_KEY != ''
+        run: node scripts/eval.mjs

@@ -3,6 +3,8 @@
 //   staff login: staff_code {email} · staff_verify {email, code} → staff token (Authorization: Bearer)
 //   staff only: signin {email} (act as an operator, demo) · console {} · update {id, status?, assignee?, note?}
 //   operator token: ask {token,text} · mytickets {token} · ticket {token,ref}
+//   eval {op,text,review?} with header x-eval-key = EVAL_KEY: runs the same logic, saves nothing, posts nothing
+//   sla_tick {} with header x-cron-key = support_settings.cron_key: Slack alert for overdue tickets (pg_cron, every 5 min)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -207,6 +209,40 @@ function ticketText(ref: string, t: Record<string, unknown>, opLabel: string) {
   ].filter(Boolean).join("\n");
 }
 
+// ---------- limits, delivery, SLA ----------
+const LIMIT_USER = 20, LIMIT_OP = 60, WINDOW_MIN = 10;
+async function rateLimit(email: string, op: string) {
+  const since = new Date(Date.now() - WINDOW_MIN * 60000).toISOString();
+  const { count: u } = await db.from("support_ask_log").select("id", { count: "exact", head: true }).eq("email", email).gte("at", since);
+  if ((u ?? 0) >= LIMIT_USER) return `You've sent a lot of messages in the last ${WINDOW_MIN} minutes. Please wait a few minutes, or add details to an open ticket.`;
+  const { count: o } = await db.from("support_ask_log").select("id", { count: "exact", head: true }).eq("operator_key", op).gte("at", since);
+  if ((o ?? 0) >= LIMIT_OP) return "Your team has sent a lot of messages in the last few minutes. Please wait a moment and try again.";
+  await db.from("support_ask_log").insert({ email, operator_key: op });
+  return null;
+}
+// Emails a staff answer to the operator. Off unless support_settings.deliver_mode = on (shadow mode).
+async function deliver(t: Record<string, unknown>, text: string, by: string) {
+  if ((await setting("deliver_mode")) !== "on") return false;
+  const key = (Deno.env.get("RESEND_API_KEY") ?? "").trim();
+  if (!key || !t.user_email) return false;
+  const esc = (x: string) => x.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c] as string));
+  const html = `<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;max-width:560px;margin:0 auto;padding:28px 22px;color:#1d1d1f"><img src="https://clients.kermagames.com/assets/logo/kerma-mark.svg" width="40" height="40" alt="Kerma"><p style="color:#888;font-size:13px;margin:16px 0 6px">Ticket ${t.ref}${t.round_id ? " · round " + String(t.round_id).slice(0, 8) : ""}</p><div style="font-size:15px;line-height:1.55;white-space:pre-wrap">${esc(text)}</div><p style="color:#999;font-size:12px;margin-top:24px">Kerma Games Support</p></div>`;
+  const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` }, body: JSON.stringify({ from: "Kerma Support <support@kermagames.com>", to: [t.user_email], subject: `[${t.ref}] Kerma Support`, html, text: `${text}\n\nTicket ${t.ref}` }) });
+  if (!r.ok) { console.error("deliver", r.status, (await r.text()).slice(0, 200)); return false; }
+  await db.from("support_tickets").update({ delivered_at: new Date().toISOString() }).eq("id", t.id);
+  await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: by, event: "delivered", detail: { to: t.user_email } });
+  return true;
+}
+async function slaTick() {
+  const { data } = await db.from("support_tickets").select("id, ref, priority, label, operator_key, assignee, first_response_due").eq("status", "open").is("first_response_at", null).is("sla_alerted_at", null).lt("first_response_due", new Date().toISOString()).limit(50);
+  for (const t of data ?? []) {
+    const late = Math.round((Date.now() - new Date(t.first_response_due).getTime()) / 60000);
+    await slack(`:rotating_light: *${t.priority} overdue* · ${t.ref} · ${t.label}\nOperator: ${t.operator_key} · first answer was due ${late} min ago${t.assignee ? ` · assigned to ${t.assignee}` : " · nobody assigned"}\n<${SITE}/console?t=${t.ref}|Open in the support console>`);
+    await db.from("support_tickets").update({ sla_alerted_at: new Date().toISOString() }).eq("id", t.id);
+  }
+  return (data ?? []).length;
+}
+
 async function openTicket(t: Record<string, unknown>, actor: string, detail: unknown) {
   const p = String(t.priority ?? "");
   const due = SLA_MIN[p] && t.status === "open" ? new Date(Date.now() + SLA_MIN[p] * 60000).toISOString() : null;
@@ -223,6 +259,11 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { body = {}; }
   try {
     const a = body.action;
+    if (a === "sla_tick") {
+      const k = await setting("cron_key");
+      if (!k || req.headers.get("x-cron-key") !== k) return json({ error: "Not allowed." }, 401);
+      return json({ ok: true, alerted: await slaTick() });
+    }
     if (a === "staff_code") {
       const email = String(body.email ?? "").trim().toLowerCase();
       const generic = { ok: true, message: "If this address belongs to the Kerma team, a code is on its way." };
@@ -255,13 +296,21 @@ Deno.serve(async (req) => {
     if (a === "signin") {
       if (!(await staff(req))) return json({ error: "Kerma team sign in needed." }, 401);
       const email = String(body.email ?? "").trim().toLowerCase();
-      const { data: u } = await db.from("support_users").select("email, name, active, support_operators(key,label,wallets)").eq("email", email).maybeSingle();
+      const { data: u } = await db.from("support_users").select("email, name, active, support_operators(key,label,wallets,examples)").eq("email", email).maybeSingle();
       if (!u || !u.active) return json({ error: "This address is not an authorised support user. Ask your Kerma account manager for access." }, 403);
       const op = u.support_operators as unknown as { key: string; label: string; wallets: string[] };
       return json({ token: await sign({ email, op: op.key, exp: Date.now() + 12 * 3600000 }), user: { email, name: u.name }, operator: op });
     }
-    if (a === "ask" || a === "mytickets" || a === "ticket") {
-      const s = await verify(body.token);
+    if (a === "ask" || a === "mytickets" || a === "ticket" || a === "eval") {
+      const dry = a === "eval";
+      let s = await verify(body.token);
+      if (dry) {
+        const k = (Deno.env.get("EVAL_KEY") ?? "").trim();
+        if (!k || req.headers.get("x-eval-key") !== k) return json({ error: "Not allowed." }, 401);
+        const { data: eu } = await db.from("support_users").select("email, operator_key").eq("email", String(body.op ?? "").trim().toLowerCase()).maybeSingle();
+        if (!eu) return json({ error: "Unknown eval operator." }, 404);
+        s = { email: eu.email, op: eu.operator_key, exp: Date.now() + 60000 };
+      }
       if (!s || !s.op) return json({ error: "Your session ended. Please sign in again." }, 401);
       const { data: op } = await db.from("support_operators").select("*").eq("key", s.op).single();
       if (a === "mytickets") {
@@ -275,65 +324,69 @@ Deno.serve(async (req) => {
         const { data: r } = t.round_id ? await db.from("support_rounds_cache").select("game, brand, status, tx").eq("round_id", t.round_id).maybeSingle() : { data: null };
         return json({ ticket: { ...t, id: undefined }, round: r, events: (ev ?? []).map((e) => ({ at: e.at, event: e.event, text: e.event === "status" ? `Status changed to ${(e.detail as { to?: string })?.to}` : e.event === "reply" ? (e.detail as { text?: string })?.text : "Ticket opened" })) });
       }
+      if (!dry) { const lim = await rateLimit(s.email, s.op); if (lim) return json({ error: lim }, 429); }
+      const me = s;
+      const open = async (row: Record<string, unknown>, detail: unknown) => dry ? { id: 0, ref: "EVAL" } : await openTicket(row, me.email, detail);
+      const note = async (ref: string, row: Record<string, unknown>) => { if (!dry) await slack(ticketText(ref, row, op.label)); };
       const text = String(body.text ?? "").slice(0, 2000);
       const m = text.match(UUID);
       const read = await understand(text, op.label);
       const lang = read?.lang;
       if (!m && read && (read.intent === "question" || read.intent === "other")) {
         const sure = read.intent === "question" && read.confident && !!read.answer;
-        const review = (await setting("review_mode")) !== "off";
+        const review = dry && body.review === "off" ? false : (await setting("review_mode")) !== "off";
         const ok = sure && !review;
         const reply = ok ? String(read.answer) : await say(sure ? "Thanks for your question. A Kerma colleague checks the answer and replies here shortly." : "Thanks for your question. A Kerma colleague answers it here, by the next business day at the latest.", lang);
         const row = { operator_key: s.op, user_email: s.email, kind: ok ? "faq" : sure ? "faq_draft" : "question", priority: ok ? "AUTO" : "P4", status: ok ? "closed" : "open", label: ok ? "Answered from the knowledge base" : sure ? "Answer ready for review" : "Question for the team", reply, draft: ok ? null : read.answer, question: text, internal: (ok ? "Answered by the assistant from: " : sure ? "Draft from the knowledge base, check and send. Entries: " : "The knowledge base does not fully cover this; the draft is a starting point. Entries: ") + (read.sources.join(", ") || "none") + (lang && lang !== "en" ? ` | Language: ${lang}` : ""), data_source: "knowledge base" };
-        const tk = await openTicket(row, s.email, { text, lang });
-        await slack(ticketText(tk.ref, row, op.label));
-        return json({ ticket: tk.ref, priority: row.priority, status: row.status, label: row.label, reply });
+        const tk = await open(row, { text, lang });
+        await note(tk.ref, row);
+        return json({ lang, ticket: tk.ref, priority: row.priority, status: row.status, label: row.label, reply, ...(dry ? { draft: row.draft, sources: read.sources } : {}) });
       }
       if (!m && read && read.intent === "incident") {
         const reply = await say("Thanks, this may affect several players, so a Kerma engineer checks it now. First answer within 1 hour. If you have the game, the brand, the time it started in UTC or a round ID, send it here.", lang);
         const row = { operator_key: s.op, user_email: s.email, kind: "incident", priority: "P2", status: "open", label: "Possible outage, needs a check", reply, internal: "Reported as affecting several players. Check the game and other operators; raise to P1 with a call if bets fail on a live game." + (lang && lang !== "en" ? ` | Language: ${lang}` : ""), data_source: "operator report" };
-        const tk = await openTicket(row, s.email, { text, lang });
-        await slack(ticketText(tk.ref, row, op.label));
-        return json({ ticket: tk.ref, priority: "P2", status: "open", label: row.label, reply });
+        const tk = await open(row, { text, lang });
+        await note(tk.ref, row);
+        return json({ lang, ticket: tk.ref, priority: "P2", status: "open", label: row.label, reply });
       }
       if (!m) {
         const reply = await say("To check this I need the round ID from your back office (36 characters), plus the player ID and the time in UTC. The clock on this ticket is paused until you send it.", lang);
         const row = { operator_key: s.op, user_email: s.email, kind: "missing_id", priority: "P4", status: "waiting_client", label: "Waiting for a round ID", reply };
-        const tk = await openTicket(row, s.email, { text });
-        await slack(ticketText(tk.ref, row, op.label));
-        return json({ ticket: tk.ref, priority: "P4", status: "waiting_client", label: row.label, reply });
+        const tk = await open(row, { text });
+        await note(tk.ref, row);
+        return json({ lang, ticket: tk.ref, priority: "P4", status: "waiting_client", label: row.label, reply });
       }
       const id = m[0].toLowerCase();
-      const { data: prev } = await db.from("support_tickets").select("ref, priority, status, label, reply").eq("operator_key", s.op).eq("round_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      const { data: prev } = dry ? { data: null } : await db.from("support_tickets").select("ref, priority, status, label, reply").eq("operator_key", s.op).eq("round_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (prev) {
         await db.from("support_ticket_events").insert({ ticket_id: null, actor: s.email, event: "asked_again", detail: { ref: prev.ref, round_id: id } });
         return json({ ticket: prev.ref, priority: prev.priority, status: prev.status, label: prev.label, reply: await say(`You already asked about this round in ticket ${prev.ref}. Here is the latest answer:\n\n${prev.reply ?? ""}`, lang), again: true });
       }
       const { round, source } = await getRound(id);
-      if (!round && source === "live: not found") return json({ label: "Round not found", priority: "AUTO", reply: await say(`I could not find round ${id} on Kerma's side. Please check the ID, or send me the player ID and the time of the round in UTC and I will search by player.`, lang), source });
+      if (!round && source === "live: not found") return json({ lang, label: "Round not found", priority: "AUTO", reply: await say(`I could not find round ${id} on Kerma's side. Please check the ID, or send me the player ID and the time of the round in UTC and I will search by player.`, lang), source });
       if (!round) {
         const reply = await say(`Thanks, I have round ${id}. A Kerma engineer checks it in the back office and answers here with the round history. You don't need to do anything else.`, lang);
         const row = { operator_key: s.op, user_email: s.email, round_id: id, kind: "manual_check", priority: "P3", status: "open", label: "Round needs a manual check", reply, internal: "Live back office lookup unavailable (" + source + "). Check the round by hand in the back office, read only.", data_source: source };
-        const tk = await openTicket(row, s.email, { text, source });
-        await slack(ticketText(tk.ref, row, op.label));
-        return json({ ticket: tk.ref, priority: "P3", status: "open", label: row.label, reply, source });
+        const tk = await open(row, { text, source });
+        await note(tk.ref, row);
+        return json({ lang, ticket: tk.ref, priority: "P3", status: "open", label: row.label, reply, source });
       }
       if (!(op.wallets as string[]).includes(round.wallet)) {
-        await db.from("support_ticket_events").insert({ ticket_id: null, actor: s.email, event: "blocked_foreign_round", detail: { round_id: id, wallet: round.wallet, operator: s.op } });
-        return json({ label: "Round belongs to another wallet", priority: "AUTO", reply: await say("This round does not belong to your account, so I can't share its details. If you think that is wrong, your account manager can check your access.", lang) });
+        if (!dry) await db.from("support_ticket_events").insert({ ticket_id: null, actor: s.email, event: "blocked_foreign_round", detail: { round_id: id, wallet: round.wallet, operator: s.op } });
+        return json({ lang, label: "Round belongs to another wallet", priority: "AUTO", reply: await say("This round does not belong to your account, so I can't share its details. If you think that is wrong, your account manager can check your access.", lang) });
       }
       const v = await classify(round);
       v.reply = await say(v.reply, lang);
       const row = { operator_key: s.op, user_email: s.email, round_id: id, kind: v.kind, priority: v.priority, status: v.close ? "closed" : "open", label: v.label, reply: v.reply, internal: v.internal ?? null, owed: v.owed ?? null, currency: v.currency ?? null, incident_key: v.incident ?? null, data_source: source };
-      const tk = await openTicket(row, s.email, { text, source });
-      await slack(ticketText(tk.ref, row, op.label));
-      return json({ ticket: tk.ref, priority: v.priority, status: row.status, label: v.label, reply: v.reply, proof: v.close && v.kind !== "failed", source, round: { game: round.game, status: round.status, brand: round.brand, tx: round.tx } });
+      const tk = await open(row, { text, source });
+      await note(tk.ref, row);
+      return json({ lang, ticket: tk.ref, priority: v.priority, status: row.status, label: v.label, reply: v.reply, proof: v.close && v.kind !== "failed", source, round: { game: round.game, status: round.status, brand: round.brand, tx: round.tx } });
     }
     if (a === "ops_list" || a === "ops_save" || a === "user_save") {
       const me = await staff(req);
       if (!me) return json({ error: "Kerma team sign in needed." }, 401);
       if (a === "ops_list") {
-        const { data: ops } = await db.from("support_operators").select("key, label, wallets, created_at").order("label");
+        const { data: ops } = await db.from("support_operators").select("key, label, wallets, examples, created_at").order("label");
         const { data: users } = await db.from("support_users").select("email, operator_key, name, active, created_at").order("email");
         return json({ operators: ops ?? [], users: users ?? [], canEdit: me.role === "admin" });
       }
@@ -344,7 +397,9 @@ Deno.serve(async (req) => {
         const label = String(o.label ?? "").trim().slice(0, 80);
         const wallets = (Array.isArray(o.wallets) ? o.wallets : String(o.wallets ?? "").split(",")).map((w) => String(w).trim().toLowerCase()).filter((w) => /^[a-z0-9_.-]+$/.test(w)).slice(0, 30);
         if (!key || !label || !wallets.length) return json({ error: "Key, name and at least one wallet are needed." }, 400);
-        const { error } = await db.from("support_operators").upsert({ key, label, wallets }, { onConflict: "key" });
+        const rawEx = Array.isArray(o.examples) ? o.examples : String(o.examples ?? "").split("\n").map((l) => l.split("|"));
+        const examples = (rawEx as unknown[]).map((e) => (Array.isArray(e) ? e : [])).map((e) => e.length > 1 ? [String(e[0]).trim().slice(0, 40), e.slice(1).join("|").trim().slice(0, 300)] : []).filter((e) => e.length === 2 && e[0] && e[1]).slice(0, 8);
+        const { error } = await db.from("support_operators").upsert({ key, label, wallets, examples }, { onConflict: "key" });
         if (error) throw new Error(error.message);
         await slack(`:office: Operator ${label} (${key}) saved by ${me.name} · wallets: ${wallets.join(", ")}`);
         return json({ ok: true, key });
@@ -407,6 +462,10 @@ Deno.serve(async (req) => {
         if (events.length) await db.from("support_ticket_events").insert(events);
         if (patch.status) await slack(`:arrows_counterclockwise: ${t.ref} · status ${t.status} → ${patch.status} · by ${by}`);
         if (patch.assignee) await slack(`:bust_in_silhouette: ${t.ref} · assigned to ${patch.assignee}`);
+        if (patch.reply) {
+          const sent = await deliver(t, String(patch.reply), by);
+          await slack(`:speech_balloon: ${t.ref} · ${by} answered the operator${sent ? " · emailed to " + t.user_email : ""}`);
+        }
         return json({ ok: true });
       }
       const { data: tickets } = await db.from("support_tickets").select("*").order("created_at", { ascending: false }).limit(200);
