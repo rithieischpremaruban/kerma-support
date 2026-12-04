@@ -1,49 +1,97 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Client portal · Kerma Support</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css">
+<title>Support Center · Kerma</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css">
 <style>
+.demo-bar{background:#fff;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--ink2)}
+.demo-bar .in{max-width:880px;margin:0 auto;padding:8px 22px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.demo-bar b{color:var(--ink);font-weight:600}
+.demo-bar .ex{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.demo-bar .chip{height:26px;font-size:12px;padding:0 10px}
+.sc{max-width:880px;margin:0 auto;padding:0 22px}
+.sc-head{padding:34px 0 18px}
+.sc-head h1{font-size:28px;font-weight:600;letter-spacing:-.022em;margin:0 0 4px}
+.sc-head p{margin:0;color:var(--ink2);font-size:15px}
+.box{background:#fff;border-radius:var(--r);box-shadow:var(--sh)}
+.conv{padding:6px}
+.conv .chat{background:transparent;height:auto;min-height:0;max-height:min(56vh,560px);padding:14px 12px}
+.conv .chat:empty{display:none}
+.composer{display:flex;align-items:flex-end;gap:8px;margin:6px;padding:8px 8px 8px 16px;border-radius:16px;background:var(--soft);transition:box-shadow .15s}
+.composer:focus-within{box-shadow:inset 0 0 0 1.5px var(--acc),0 0 0 4px rgba(227,127,42,.12);background:#fff}
+.composer textarea{flex:1;border:0;outline:0;background:transparent;resize:none;min-width:0;padding:7px 0;font-size:15px;max-height:160px}
+.hint-line{font-size:12px;color:var(--ink3);padding:0 16px 10px}
+.topics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.topic{display:flex;flex-direction:column;gap:6px;text-align:left;background:#fff;border:0;border-radius:14px;padding:14px;box-shadow:var(--sh);cursor:pointer;transition:transform .12s,box-shadow .12s}
+.topic:hover{box-shadow:0 1px 2px rgba(0,0,0,.05),0 10px 26px rgba(0,0,0,.1)}
+.topic:active{transform:scale(.985)}
+.topic svg{width:22px;height:22px;color:var(--acc)}
+.topic b{font-size:14px;font-weight:600}
+.topic span{font-size:12.5px;color:var(--ink3);line-height:1.35}
+@media(max-width:760px){.topics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sec-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:30px 0 10px}
+.sec-h h2{font-size:19px;font-weight:600;letter-spacing:-.015em;margin:0}
+.reqs{padding:6px}
+.req{display:grid;grid-template-columns:1fr auto;gap:4px 14px;align-items:center;width:100%;text-align:left;background:none;border:0;border-radius:12px;padding:12px 12px;cursor:pointer}
+.req:hover{background:var(--soft2)}
+.req + .req{border-top:1px solid var(--line)}
+.req .t1{font-weight:600;font-size:14px}
+.req .t2{font-size:12.5px;color:var(--ink3)}
+.state{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:980px;font-size:12px;font-weight:600;white-space:nowrap}
+.state.s-closed{background:var(--okbg);color:var(--ok)}
+.state.s-open{background:#fff3e6;color:#a35208}
+.state.s-waiting_client{background:#f0ebff;color:#5b3fb5}
+.state.s-blocked{background:var(--soft);color:var(--ink2)}
 .brow{display:flex;gap:9px;align-items:flex-end;align-self:flex-start;max-width:92%}
-.brow .msg.bot{max-width:100%}
-.brow .av{flex:none;width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.08);display:grid;place-items:center}
-.brow .av img{width:18px;height:18px}
-.sugg{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 2px 39px}
-.sugg .chip{background:#fff;border:1px solid var(--line);height:auto;min-height:30px;padding:5px 12px;white-space:normal;text-align:left}
-.sugg .chip:hover{border-color:var(--acc);color:var(--acc)}
+.brow .msg.bot{max-width:100%;background:var(--soft);box-shadow:none}
+.av{flex:none;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px var(--line);display:grid;place-items:center}
+.av img{width:17px;height:17px}
+.msg .who{color:var(--ink2)}
+.sugg{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 4px 37px}
+.sugg .chip{background:#fff;box-shadow:inset 0 0 0 1px var(--line2);height:auto;min-height:30px;padding:5px 12px;white-space:normal;text-align:left}
+.sugg .chip:hover{box-shadow:inset 0 0 0 1px var(--acc);color:var(--acc)}
+.rcard{background:#fff;border-radius:12px;padding:10px 12px;margin-top:10px;display:grid;grid-template-columns:repeat(3,auto);gap:2px 18px;justify-content:start;font-size:13px;white-space:normal}
+.rcard dt{color:var(--ink3);font-size:11.5px}.rcard dd{margin:0;font-weight:600}
+.steps{list-style:none;margin:0 0 18px;padding:0;display:flex;gap:6px}
+.steps li{flex:1;font-size:12px;color:var(--ink3);padding-top:8px;border-top:3px solid var(--line2)}
+.steps li.on{color:var(--ink);border-color:var(--acc)}
+.steps li.done{color:var(--ink);border-color:var(--ok)}
 </style></head>
 <body>
 <main>
-  <section class="wrap glow" id="auth" hidden>
-    <div class="page-head"><span class="eyebrow">Client portal · demo</span><h1>See it as an operator.</h1><p>Operators can't sign in yet. Pick an operator to see exactly what they would see.</p></div>
-    <div class="grid g4" id="ops"></div>
+  <section class="sc" id="auth" hidden>
+    <div class="sc-head"><h1>Support Center demo</h1><p>Operators can't sign in yet. Pick an operator to see the Support Center exactly as they would.</p></div>
+    <div class="grid g3" id="ops"></div>
     <div id="serr" class="alert" role="alert" hidden></div>
   </section>
   <section id="app" hidden>
-    <div class="wrap glow">
-      <div class="page-head" style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
-        <div><span class="eyebrow"><span id="opname"></span> · demo view</span><h1>How can we help?</h1><p>Ask in any language. Paste a round ID and the assistant checks it in Kerma's back office within seconds; questions about games and setup are answered too.</p></div>
-        <div style="display:flex;gap:8px;align-items:center"><span class="small muted" id="who"></span><button class="btn sm line" id="out">Switch operator</button></div>
+    <div class="demo-bar"><div class="in"><span>Demo · viewing as <b id="opname"></b> <span class="muted" id="who"></span></span><button class="btn ghost" id="out" type="button" style="height:26px">Switch</button><span class="ex" id="examples"></span></div></div>
+    <div class="sc">
+      <div class="sc-head" id="head">
+        <h1>Welcome to the Kerma Support Center</h1>
+        <p>Describe the issue in any language, or paste a round ID. We check rounds in Kerma's back office right away.</p>
       </div>
-      <div class="grid" style="grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);align-items:start" id="cols">
-        <div class="card" style="padding:16px">
-          <div class="chat" id="chat" aria-live="polite"></div>
-          <form class="field" id="form" style="margin-top:12px">
-            <label class="sr" for="inp">Message</label>
-            <textarea id="inp" rows="1" placeholder="e.g. Player says round 04671bc4-… was not paid"></textarea>
-            <button class="btn dark round-btn" id="send" type="submit" aria-label="Send" disabled>↑</button>
-          </form>
-          <div style="margin-top:12px"><span class="small muted">Try an example</span><div class="chips" id="examples" style="margin-top:8px"></div></div>
-        </div>
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><h2>Your tickets</h2><div class="chips"><button class="chip" data-f="open" aria-pressed="true">Open</button><button class="chip" data-f="all" aria-pressed="false">All</button></div></div>
-          <div class="list" id="tickets"></div>
-        </div>
+      <div class="box conv">
+        <div class="chat" id="chat" aria-live="polite"></div>
+        <form class="composer" id="form">
+          <label class="sr" for="inp">Message</label>
+          <textarea id="inp" rows="1" placeholder="Describe the issue or paste a round ID"></textarea>
+          <button class="btn dark round-btn" id="send" type="submit" aria-label="Send" disabled>↑</button>
+        </form>
+        <div class="hint-line" id="hint">Enter sends · Shift + Enter for a new line</div>
       </div>
+      <div class="topics" id="topics">
+        <button class="topic" type="button" data-pre="A player was not paid for round "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M14.6 9.2c-.5-.8-1.5-1.2-2.6-1.2-1.5 0-2.6.8-2.6 1.9 0 2.6 5.3 1.3 5.3 4.1 0 1.1-1.2 2-2.7 2-1.2 0-2.2-.5-2.7-1.3M12 6.5V8m0 8v1.5"/></svg><b>Player not paid</b><span>Paste the round ID</span></button>
+        <button class="topic" type="button" data-pre="A game does not load for our players: "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="13" rx="2.5"/><path d="M8.5 21h7M12 8.5v4m0 2.4v.1"/></svg><b>Game not working</b><span>Name the game and the brand</span></button>
+        <button class="topic" type="button" data-pre="Question about "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 16.6v.1"/></svg><b>Question about a game</b><span>RTP, bet limits, features</span></button>
+        <button class="topic" type="button" data-pre="We need a change: "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><b>Change a setting</b><span>Bet limits, games, brands</span></button>
+      </div>
+      <div class="sec-h"><h2>Your requests</h2><div class="chips"><button class="chip" data-f="open" aria-pressed="true">Open</button><button class="chip" data-f="all" aria-pressed="false">All</button></div></div>
+      <div class="box reqs" id="tickets"></div>
     </div>
   </section>
 </main>
 <div class="scrim" id="scrim"></div>
-<aside class="panel" id="panel" aria-label="Ticket details" aria-hidden="true">
-  <div class="ph"><b id="pref" class="mono" style="font-size:14px"></b><span id="pprio"></span><button class="btn ghost" id="pclose" style="margin-left:auto" aria-label="Close">Close</button></div>
+<aside class="panel" id="panel" aria-label="Request details" aria-hidden="true">
+  <div class="ph"><b id="pref" class="mono" style="font-size:14px"></b><span id="pstate"></span><button class="btn ghost" id="pclose" style="margin-left:auto" aria-label="Close">Close</button></div>
   <div class="pb" id="pbody"></div>
 </aside>
 <script src="/assets/app.js"></script>
@@ -53,9 +101,48 @@ const $=KS.$, esc=KS.esc;
 let S=null,T=[],filter="open",timer;
 try{const s=JSON.parse(localStorage.getItem("ks_session")||"null");if(s&&s.exp>Date.now())S=s;}catch(e){}
 
-function msg(html,who,meta){const d=document.createElement("div");d.className="msg "+who;d.innerHTML=(who==="bot"?'<span class="who">Kerma Support</span>':"")+html+(meta?'<div class="meta">'+meta+"</div>":"");if(who==="bot"){const r=document.createElement("div");r.className="brow";r.innerHTML='<span class="av" aria-hidden="true"><img src="'+KS.MARK+'" alt=""></span>';r.appendChild(d);$("#chat").appendChild(r);r.remove=()=>r.parentNode&&r.parentNode.removeChild(r);d.remove=r.remove;}else $("#chat").appendChild(d);$("#chat").scrollTop=1e7;return d;}
-function suggest(list){document.querySelectorAll("#chat .sugg").forEach(x=>x.remove());if(!list||!list.length)return;const w=document.createElement("div");w.className="sugg";list.slice(0,4).forEach(t=>{const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=t;b.onclick=()=>{w.remove();ask(t)};w.appendChild(b)});$("#chat").appendChild(w);$("#chat").scrollTop=1e7;}
-const STARTERS=["A player was not paid for a round","A game does not load for our players","Question about a game: RTP, bet limits, features","We need a configuration change"];
+// Customer wording: no priorities, no internal codes
+const STATE={closed:"Solved",open:"We're on it",waiting_client:"Waiting for you",blocked:"On hold"};
+const state=s=>'<span class="state s-'+esc(s)+'">'+esc(STATE[s]||s)+"</span>";
+function eta(t){
+  if(t.status==="waiting_client")return"We need a detail from you";
+  if(t.status!=="open")return"";
+  if(!t.first_response_due)return"A colleague is on it";
+  const m=Math.round((new Date(t.first_response_due).getTime()-Date.now())/60000);
+  if(m<=0)return"Answer coming shortly";
+  return"First answer within "+(m<60?m+" min":m<1440?Math.ceil(m/60)+" h":"1 business day");
+}
+function roundCard(r){
+  if(!r||!r.tx)return"";
+  const bet=r.tx.filter(t=>t.type==="withdraw").reduce((a,t)=>a+Number(t.amount||0),0);
+  const dep=[...r.tx].reverse().find(t=>t.type==="deposit");
+  const cur=(r.tx[0]&&r.tx[0].currency)||"";
+  const out=r.status==="finished"?"Paid":r.status==="failed"?"Bet cancelled":r.status==="started"?"Still running":dep&&Number(dep.amount)>0?"Win not credited":"Loss";
+  return'<dl class="rcard"><dt>Game</dt><dt>Bet / win</dt><dt>Result</dt><dd>'+esc(r.game||"")+"</dd><dd>"+KS.num(bet)+" / "+KS.num(dep?dep.amount:0)+" "+esc(cur)+"</dd><dd>"+out+"</dd></dl>";
+}
+
+function msg(html,who,meta){
+  const d=document.createElement("div");d.className="msg "+who;
+  d.innerHTML=(who==="bot"?'<span class="who">Kerma Support</span>':"")+html+(meta?'<div class="meta">'+meta+"</div>":"");
+  if(who==="bot"){const r=document.createElement("div");r.className="brow";r.innerHTML='<span class="av" aria-hidden="true"><img src="'+KS.MARK+'" alt=""></span>';r.appendChild(d);$("#chat").appendChild(r);d.remove=()=>r.parentNode&&r.parentNode.removeChild(r);}
+  else $("#chat").appendChild(d);
+  $("#chat").scrollTop=1e7;return d;
+}
+// Suggestions: after a clarifying question they prefill (the operator adds the detail); otherwise they send
+function suggest(list,prefill){
+  document.querySelectorAll("#chat .sugg").forEach(x=>x.remove());
+  if(!list||!list.length)return;
+  const w=document.createElement("div");w.className="sugg";
+  list.slice(0,4).forEach(t=>{const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=t;b.onclick=()=>{w.remove();if(prefill)fill(t+": ");else ask(t)};w.appendChild(b)});
+  $("#chat").appendChild(w);$("#chat").scrollTop=1e7;
+}
+function fill(t){const i=$("#inp");i.value=t;grow();i.focus();i.setSelectionRange(t.length,t.length);}
+function started(on){
+  $("#head").hidden=on;$("#topics").hidden=on;
+  $("#hint").innerHTML=on?'<button class="btn ghost" type="button" id="newc" style="padding:0;height:22px">+ New conversation</button>':"Enter sends · Shift + Enter for a new line";
+  const n=$("#newc");if(n)n.onclick=()=>{$("#chat").innerHTML="";started(false);$("#inp").focus();};
+}
+
 async function signin(email){
   $("#serr").hidden=true;
   const d=await KS.staffApi({action:"signin",email});
@@ -67,8 +154,8 @@ function render(){
   $("#auth").hidden=!!S;$("#app").hidden=!S;clearInterval(timer);
   if(!S)return;
   $("#opname").textContent=S.operator.label;$("#who").textContent=S.user.email;
-  $("#chat").innerHTML="";msg("Hi, I'm Kerma's support assistant. Tell me what happened in your own words, or paste a round ID and I check the round in Kerma's back office right away.","bot");suggest(STARTERS);
-  $("#examples").innerHTML="";(S.operator.examples||[]).forEach(([l,t])=>{const b=document.createElement("button");b.className="chip";b.type="button";b.textContent=l;b.onclick=()=>ask(t);$("#examples").appendChild(b);});
+  $("#chat").innerHTML="";started(false);
+  $("#examples").innerHTML="";(S.operator.examples||[]).forEach(([l,t])=>{const b=document.createElement("button");b.className="chip";b.type="button";b.textContent=l;b.title=t;b.onclick=()=>ask(t);$("#examples").appendChild(b);});
   load();timer=setInterval(load,30000);
 }
 async function load(){
@@ -79,35 +166,44 @@ async function load(){
 }
 function draw(){
   const L=T.filter(t=>filter==="all"||t.status!=="closed");
-  $("#tickets").innerHTML=L.length?L.map(t=>'<button class="row" data-ref="'+esc(t.ref)+'"><span>'+KS.prio(t.priority)+'</span><span><div class="t1">'+esc(t.label||"Ticket")+'</div><div class="t2"><span class="mono">'+esc(t.ref)+"</span> · "+KS.ago(t.created_at)+'</div></span><span>'+KS.status(t.status)+"</span></button>").join(""):'<div class="empty"><b>'+(filter==="open"?"No open tickets":"No tickets yet")+'</b>'+(filter==="open"&&T.length?"Everything is answered.":"Ask about a round on the left.")+"</div>";
-  document.querySelectorAll("#tickets .row").forEach(r=>r.onclick=()=>openTicket(r.dataset.ref));
+  $("#tickets").innerHTML=L.length?L.map(t=>'<button class="req" data-ref="'+esc(t.ref)+'"><span class="t1">'+esc(t.label||"Request")+'</span><span>'+state(t.status)+'</span><span class="t2"><span class="mono">'+esc(t.ref)+"</span> · "+KS.ago(t.created_at)+(eta(t)?" · "+eta(t):"")+"</span></button>").join(""):'<div class="empty"><b>'+(filter==="open"&&T.length?"Nothing open":"No requests yet")+"</b>"+(filter==="open"&&T.length?"Everything you asked is solved.":"Your requests and their answers show up here.")+"</div>";
+  document.querySelectorAll("#tickets .req").forEach(r=>r.onclick=()=>openTicket(r.dataset.ref));
 }
 function expire(){S=null;try{localStorage.removeItem("ks_session")}catch(e){};render();$("#serr").textContent="The demo session ended. Pick the operator again.";$("#serr").hidden=false;}
 async function ask(text){
   text=text.trim();if(!text)return;
-  suggest(null);msg(esc(text),"me");$("#inp").value="";grow();
+  started(true);suggest(null);msg(esc(text),"me");$("#inp").value="";grow();
   const w=msg('<span class="typing" aria-label="Checking"><i></i><i></i><i></i></span>',"bot");$("#send").disabled=true;
   const d=await KS.api({action:"ask",token:S.token,text});w.remove();
   if(d._status===401){expire();return;}
   if(d.error){msg(esc(d.error),"bot");return;}
-  const meta=[d.ticket&&!d.clarify?'<a href="#" data-ref="'+esc(d.ticket)+'">'+esc(d.ticket)+"</a>":"",d.priority?KS.prio(d.priority):"",d.status?KS.status(d.status):"",d.proof?"Round history in the ticket":""].filter(Boolean).join(" · ");
-  const m=msg(esc(d.reply),"bot",meta);const l=m.querySelector("a[data-ref]");if(l)l.onclick=e=>{e.preventDefault();openTicket(l.dataset.ref)};
-  suggest(d.suggestions);
+  const tk=d.ticket&&!d.clarify?{status:d.status,first_response_due:d.status==="open"?new Date(Date.now()+({P1:15,P2:60,P3:240,P4:1440}[d.priority]||0)*60000).toISOString():null}:null;
+  const meta=tk?['<a href="#" data-ref="'+esc(d.ticket)+'">Request '+esc(d.ticket)+"</a>",state(d.status),eta(tk)].filter(Boolean).join(" · "):"";
+  const m=msg(esc(d.reply)+roundCard(d.round),"bot",meta);
+  const l=m.querySelector("a[data-ref]");if(l)l.onclick=e=>{e.preventDefault();openTicket(l.dataset.ref)};
+  suggest(d.suggestions,!!d.clarify);
   if(d.ticket)load();
 }
 async function openTicket(ref){
-  $("#pref").textContent=ref;$("#pprio").innerHTML="";$("#pbody").innerHTML='<p class="muted">Loading…</p>';show(true);
+  $("#pref").textContent=ref;$("#pstate").innerHTML="";$("#pbody").innerHTML='<p class="muted">Loading…</p>';show(true);
   const d=await KS.api({action:"ticket",token:S.token,ref});
   if(d.error){$("#pbody").innerHTML='<div class="alert">'+esc(d.error)+"</div>";return;}
-  const t=d.ticket,r=d.round;$("#pprio").innerHTML=KS.prio(t.priority);
-  $("#pbody").innerHTML='<h2 style="margin:0 0 14px;font-size:21px;letter-spacing:-.02em">'+esc(t.label)+'</h2><dl class="kv"><dt>Status</dt><dd>'+KS.status(t.status)+'</dd><dt>Opened</dt><dd>'+KS.utc(t.created_at)+'</dd>'+(t.status==="open"?'<dt>First answer</dt><dd>'+KS.due(t.first_response_due,t.status)+'</dd>':"")+(t.round_id?'<dt>Round</dt><dd class="mono">'+esc(t.round_id)+'</dd>':"")+(r?'<dt>Game</dt><dd>'+esc(r.game)+(r.brand?" · "+esc(r.brand):"")+'</dd>':"")+(t.owed?'<dt>Win not credited</dt><dd><b>'+KS.num(t.owed)+" "+esc(t.currency)+'</b></dd>':"")+'</dl>'+(r?KS.txTable(r.tx):"")+'<div class="note"><b>Answer</b><br>'+esc(t.reply||"")+'</div><h3 style="margin:22px 0 10px;font-size:15px">History</h3><ul class="timeline">'+(d.events||[]).map(e=>'<li><div>'+esc(e.text)+'</div><div class="when">'+KS.utc(e.at)+"</div></li>").join("")+"</ul>";
+  const t=d.ticket,r=d.round;$("#pstate").innerHTML=state(t.status);
+  const st=t.status==="closed"?["done","done","done"]:t.status==="waiting_client"?["done","on",""]:["done","on",""];
+  $("#pbody").innerHTML='<h2 style="margin:0 0 14px;font-size:21px;letter-spacing:-.02em">'+esc(t.label)+'</h2>'
+   +'<ol class="steps"><li class="'+st[0]+'">Received</li><li class="'+st[1]+'">'+(t.status==="waiting_client"?"Waiting for you":"Being checked")+'</li><li class="'+st[2]+'">Solved</li></ol>'
+   +'<dl class="kv"><dt>Opened</dt><dd>'+KS.utc(t.created_at)+'</dd>'+(eta(t)?'<dt>Next</dt><dd>'+eta(t)+'</dd>':"")+(t.round_id?'<dt>Round</dt><dd class="mono">'+esc(t.round_id)+'</dd>':"")+(r?'<dt>Game</dt><dd>'+esc(r.game)+(r.brand?" · "+esc(r.brand):"")+'</dd>':"")+(t.owed?'<dt>Win not credited</dt><dd><b>'+KS.num(t.owed)+" "+esc(t.currency)+'</b></dd>':"")+'</dl>'
+   +'<div class="note"><b>Answer</b><br>'+esc(t.reply||"")+'</div>'
+   +(r&&r.tx&&r.tx.length?'<h3 style="margin:22px 0 6px;font-size:15px">Round history</h3>'+KS.txTable(r.tx):"")
+   +'<h3 style="margin:22px 0 10px;font-size:15px">History</h3><ul class="timeline">'+(d.events||[]).map(e=>'<li><div>'+esc(e.text)+'</div><div class="when">'+KS.utc(e.at)+"</div></li>").join("")+"</ul>";
 }
 function show(o){$("#panel").classList.toggle("open",o);$("#scrim").classList.toggle("open",o);$("#panel").setAttribute("aria-hidden",!o);if(o)$("#pclose").focus();}
 $("#pclose").onclick=()=>show(false);$("#scrim").onclick=()=>show(false);document.addEventListener("keydown",e=>{if(e.key==="Escape")show(false)});
-function grow(){const i=$("#inp");i.style.height="auto";i.style.height=Math.min(i.scrollHeight,140)+"px";$("#send").disabled=!i.value.trim();}
+function grow(){const i=$("#inp");i.style.height="auto";i.style.height=Math.min(i.scrollHeight,160)+"px";$("#send").disabled=!i.value.trim();}
 $("#inp").addEventListener("input",grow);
 $("#inp").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();ask($("#inp").value)}});
 $("#form").onsubmit=e=>{e.preventDefault();ask($("#inp").value)};
+document.querySelectorAll(".topic").forEach(b=>b.onclick=()=>fill(b.dataset.pre));
 $("#out").onclick=()=>{S=null;try{localStorage.removeItem("ks_session")}catch(e){};render();};
 document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll("[data-f]").forEach(x=>x.setAttribute("aria-pressed",x===b));draw();});
 async function chooser(){
@@ -119,7 +215,6 @@ async function chooser(){
   if(!ops.length){$("#ops").innerHTML='<div class="empty"><b>No operators yet</b>Add one on the Operators page.</div>';return;}
   ops.forEach(o=>{const u=users.find(x=>x.operator_key===o.key);const b=document.createElement("button");b.className="card";b.type="button";b.style.cssText="text-align:left;border:0;cursor:pointer;font:inherit";b.innerHTML='<h3>'+esc(o.label)+'</h3><p class="small">Wallets: '+esc((o.wallets||[]).join(", "))+'</p><p class="small" style="margin-top:10px;color:var(--acc);font-weight:600">Open as '+esc(o.label)+' →</p>';b.onclick=()=>signin(u.email);$("#ops").appendChild(b);});
 }
-if(matchMedia("(max-width:900px)").matches)$("#cols").style.gridTemplateColumns="1fr";
 KS.gate(()=>{chooser();render();});
 </script>
 </body></html>

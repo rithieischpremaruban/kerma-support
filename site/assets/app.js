@@ -92,7 +92,7 @@ window.KS = window.KS || {};
   };
 
   KS.shell = function (active) {
-    const links = [["/", "Overview"], ["/portal", "Client portal"], ["/console", "Support console"], ["/operators", "Operators"], ["/knowledge", "Knowledge"], ["/insights", "Insights"]];
+    const links = [["/", "Overview"], ["/portal", "Client view"], ["/console", "Support console"], ["/operators", "Operators"], ["/knowledge", "Knowledge"], ["/insights", "Insights"]];
     const a = (h, t) => '<a href="' + h + '"' + (h === active ? ' aria-current="page"' : "") + ">" + t + "</a>";
     const nav = document.createElement("header");
     nav.className = "nav";
