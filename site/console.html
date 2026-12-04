@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Support console · Kerma Support</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css"></head>
+<body>
+<main class="wrap glow">
+  <div class="page-head" style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
+    <div><span class="eyebrow">Support console · Kerma only</span><h1>Tickets</h1><p>Everything operators asked, what the assistant decided, and what still needs a person.</p></div>
+    <div style="display:flex;gap:8px;align-items:center"><button class="btn sm line" id="reload">Refresh</button></div>
+  </div>
+  <div class="grid g4" id="stats" style="margin-bottom:22px"></div>
+  <div class="card" style="padding:14px">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:4px 4px 12px">
+      <div class="chips" id="filters"></div>
+      <div class="field" style="width:min(280px,100%);padding:2px 6px 2px 12px"><label class="sr" for="q">Search</label><input id="q" placeholder="Search ticket, round, operator"></div>
+    </div>
+    <div class="list" id="list"><div class="empty">Loading…</div></div>
+  </div>
+  <div id="blocked" style="margin-top:16px"></div>
+</main>
+<div class="scrim" id="scrim"></div>
+<aside class="panel" id="panel" aria-label="Ticket details" aria-hidden="true">
+  <div class="ph"><b id="pref" class="mono" style="font-size:14px"></b><span id="pprio"></span><button class="btn ghost" id="pclose" style="margin-left:auto">Close</button></div>
+  <div class="pb" id="pbody"></div>
+</aside>
+<script src="/assets/app.js"></script>
+<script>
+KS.shell("/console");
+const $=KS.$,esc=KS.esc;
+let D={tickets:[],rounds:[],events:[]},F="needs",Q="",cur=null,timer;
+const FILTERS=[["needs","Needs a person"],["review","Answers to review"],["open","Open"],["waiting_client","Waiting for client"],["auto","Answered by assistant"],["closed","Closed"],["all","All"]];
+const me=()=>(KS.staff&&KS.staff.name)||"Kerma ops";
+FILTERS.forEach(([k,l])=>{const b=document.createElement("button");b.className="chip";b.dataset.k=k;b.onclick=()=>{F=k;draw()};$("#filters").appendChild(b)});
+const match=t=>{if(F==="review")return t.status!=="closed"&&(t.kind==="faq_draft"||t.kind==="question");if(F==="needs")return t.status!=="closed"&&(t.priority==="P1"||t.priority==="P2"||t.priority==="P3"||t.kind==="faq_draft"||t.kind==="question");if(F==="auto")return t.priority==="AUTO";if(F==="all")return true;return t.status===F};
+async function load(){
+  const d=await KS.staffApi({action:"console"});
+  if(d.error){$("#list").innerHTML='<div class="alert">'+esc(d.error)+"</div>";return;}
+  D=d;draw();stats();
+  const B=d.blocked||[];$("#blocked").innerHTML=B.length?'<div class="note warn"><b>Blocked lookups</b> · someone asked for a round of another wallet<br>'+B.slice(0,5).map(b=>esc(b.actor)+" asked for a round on <b>"+esc((b.detail||{}).wallet)+"</b> · "+KS.ago(b.at)).join("<br>")+"</div>":"";
+  if(cur){const t=D.tickets.find(x=>x.id===cur);if(t&&$("#panel").classList.contains("open")&&!document.activeElement.closest("#panel"))open(t);}
+}
+function stats(){
+  const T=D.tickets,open=T.filter(t=>t.status==="open"),late=open.filter(t=>t.first_response_due&&new Date(t.first_response_due)<new Date()),auto=T.filter(t=>t.priority==="AUTO").length;
+  const s=[[open.length,"open tickets"],[open.filter(t=>t.priority==="P1"||t.priority==="P2").length,"open P1 and P2"],[late.length,"past first answer time"],[T.length?Math.round(auto/T.length*100)+"%":"0%","answered by the assistant"]];
+  $("#stats").innerHTML=s.map((x,i)=>'<div class="card stat"><div class="n'+(i===2&&late.length?" bad":"")+'">'+x[0]+'</div><div class="l">'+x[1]+"</div></div>").join("");
+}
+function draw(){
+  document.querySelectorAll("#filters .chip").forEach(b=>{const n=D.tickets.filter(t=>{const k=F;F=b.dataset.k;const r=match(t);F=k;return r}).length;b.textContent=FILTERS.find(f=>f[0]===b.dataset.k)[1]+" · "+n;b.setAttribute("aria-pressed",b.dataset.k===F)});
+  const q=Q.toLowerCase();
+  const L=D.tickets.filter(match).filter(t=>!q||[t.ref,t.round_id,t.operator_key,t.user_email,t.label,t.assignee].join(" ").toLowerCase().includes(q));
+  $("#list").innerHTML=L.length?L.map(t=>'<button class="row" data-id="'+t.id+'" aria-current="'+(t.id===cur)+'"><span>'+KS.prio(t.priority)+'</span><span><div class="t1">'+esc(t.label)+(t.owed?' · <span style="font-weight:500">'+KS.num(t.owed)+" "+esc(t.currency)+"</span>":"")+'</div><div class="t2"><span class="mono">'+esc(t.ref)+"</span> · "+esc(t.operator_key)+" · "+KS.ago(t.created_at)+(t.assignee?" · "+esc(t.assignee):"")+'</div></span><span style="text-align:right">'+KS.status(t.status)+"<div>"+KS.due(t.first_response_due,t.status)+"</div></span></button>").join(""):'<div class="empty"><b>Nothing here</b>'+(D.tickets.length?"No ticket matches this view.":"Tickets appear here as soon as an operator asks in the client portal.")+"</div>";
+  document.querySelectorAll("#list .row").forEach(r=>r.onclick=()=>open(D.tickets.find(t=>t.id===Number(r.dataset.id))));
+}
+function open(t){
+  cur=t.id;draw();const r=(D.rounds||[]).find(x=>x.round_id===t.round_id);const ev=(D.events||[]).filter(e=>e.ticket_id===t.id);
+  $("#pref").textContent=t.ref;$("#pprio").innerHTML=KS.prio(t.priority);
+  const evText=e=>e.event==="created"?"Opened by "+esc(e.actor):e.event==="status"?esc(e.actor)+" set status to "+esc(e.detail.to.replace("_"," ")):e.event==="assigned"?esc(e.actor)+" assigned it to "+esc(e.detail.to||"nobody"):e.event==="note"?"<b>"+esc(e.actor)+"</b>: "+esc(e.detail.text):e.event==="reply"?"<b>"+esc(e.actor)+" answered the operator</b>: "+esc(e.detail.text):esc(e.event);
+  $("#pbody").innerHTML='<h2 style="margin:0 0 14px;font-size:21px;letter-spacing:-.02em">'+esc(t.label)+'</h2>'+
+  '<dl class="kv"><dt>Operator</dt><dd>'+esc(t.operator_key)+" · "+esc(t.user_email)+'</dd><dt>Status</dt><dd>'+KS.status(t.status)+'</dd><dt>First answer</dt><dd>'+(t.first_response_at?"answered "+KS.ago(t.first_response_at):KS.due(t.first_response_due,t.status))+'</dd>'+(t.round_id?'<dt>Round</dt><dd class="mono">'+esc(t.round_id)+"</dd>":"")+(r?'<dt>Game</dt><dd>'+esc(r.game)+(r.variant?" · RTP "+esc(r.variant):"")+'</dd><dt>Wallet</dt><dd>'+esc(r.wallet)+" · "+esc(r.operator)+" · "+esc(r.brand)+"</dd>":"")+(t.owed?'<dt>Win not credited</dt><dd><b>'+KS.num(t.owed)+" "+esc(t.currency)+"</b></dd>":"")+'<dt>Data</dt><dd class="small">'+esc(t.data_source||"none")+"</dd></dl>"+
+  (r?KS.txTable(r.tx):"")+(t.internal?'<div class="note"><b>Why the assistant decided this</b><br>'+esc(t.internal)+"</div>":"")+
+  (t.kind==="win_refused"?'<div class="note warn"><b>Needs a person. The assistant never moves money.</b><ul><li>Decide: Kerma re-sends the credit, or the operator credits the player by hand.</li>'+(t.incident_key?"<li>Part of a wallet incident: ask the operator whether their wallet had an outage.</li>":"")+"</ul></div>":"")+
+  (t.question?'<div class="note"><b>Operator asked</b><br>'+esc(t.question)+"</div>":"")+
+  '<div class="note"><b>Reply the operator got</b><br>'+esc(t.reply||"")+"</div>"+
+  (t.draft?'<div class="note ok"><b>Draft answer from the assistant</b><br>Check it below, edit if needed, then send.</div>':"")+
+  '<h3 style="margin:24px 0 10px;font-size:15px">Work on it</h3><div class="grid g2" style="gap:10px"><div><label class="lbl" for="pst">Status</label><select id="pst" class="sel">'+["open","waiting_client","blocked","closed"].map(s=>'<option value="'+s+'"'+(s===(t.draft?"closed":t.status)?" selected":"")+">"+s.replace("_"," ")+"</option>").join("")+'</select></div><div><label class="lbl" for="pas">Assignee</label><div style="display:flex;gap:6px"><input id="pas" class="inp" value="'+esc(t.assignee||"")+'" placeholder="Nobody"><button class="btn sm line" id="pme" type="button">Me</button></div></div></div>'+
+  '<label class="lbl" for="prep" style="margin-top:12px">Answer to the operator</label><textarea id="prep" class="inp" rows="3" placeholder="The operator sees this in the portal">'+esc(t.draft||"")+'</textarea>'+(t.question?'<label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="plearn" checked> Save this answer to the knowledge base</label>':"")+'<label class="lbl" for="pnote" style="margin-top:12px">Internal note</label><textarea id="pnote" class="inp" rows="3" placeholder="Only Kerma sees this"></textarea><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn dark" id="psave">'+(t.draft?"Send to operator":"Save")+'</button></div>'+
+  '<h3 style="margin:24px 0 10px;font-size:15px">History</h3><ul class="timeline">'+ev.map(e=>'<li><div>'+evText(e)+'</div><div class="when">'+KS.utc(e.at)+"</div></li>").join("")+"</ul>";
+  $("#pme").onclick=()=>{$("#pas").value=me()};
+  $("#psave").onclick=async()=>{const b=$("#psave");b.disabled=true;const d=await KS.staffApi({action:"update",id:t.id,status:$("#pst").value,assignee:$("#pas").value.trim(),note:$("#pnote").value,reply:$("#prep").value,learn:$("#plearn")?$("#plearn").checked:false});b.disabled=false;if(d.error){KS.toast(d.error);return;}KS.toast("Saved · "+t.ref);await load();const nt=D.tickets.find(x=>x.id===t.id);if(nt)open(nt);};
+  show(true);history.replaceState(null,"","?t="+t.ref);
+}
+function show(o){$("#panel").classList.toggle("open",o);$("#scrim").classList.toggle("open",o);$("#panel").setAttribute("aria-hidden",!o);if(!o){cur=null;draw();history.replaceState(null,"",location.pathname);}}
+$("#pclose").onclick=()=>show(false);$("#scrim").onclick=()=>show(false);document.addEventListener("keydown",e=>{if(e.key==="Escape")show(false)});
+$("#q").oninput=e=>{Q=e.target.value;draw()};$("#reload").onclick=()=>{load();KS.toast("Updated")};
+KS.gate(async()=>{await load();const ref=new URLSearchParams(location.search).get("t");if(ref){const t=D.tickets.find(x=>x.ref===ref);if(t){F="all";open(t);}}timer=setInterval(load,20000);});
+</script>
+</body></html>

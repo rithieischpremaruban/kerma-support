@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Insights · Kerma Support</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css"></head>
+<body>
+<main class="wrap glow">
+  <div class="page-head"><span class="eyebrow">Insights</span><h1>Where rounds go wrong.</h1><p>The 200 most recent unpaid rounds (23 Nov to 3 Dec 2026) and all 17 failed rounds since 10 Oct 2026, read from the back office.</p></div>
+  <div class="grid g4" id="kpis"></div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h2>Unpaid rounds by wallet</h2><p class="small" style="margin-bottom:14px">Bar: all unpaid rounds. Right: rounds where a win was refused.</p><div id="wallets"></div></div>
+    <div class="card"><h2>Why the wallet refused</h2><p class="small" style="margin-bottom:14px">The answer the operator's wallet gave to Kerma's closing credit.</p><div id="reasons"></div></div>
+    <div class="card"><h2>One incident, not many tickets</h2><p class="small" style="margin-bottom:6px">Most refused credits on one operator within 15 minutes.</p><table id="bursts"></table></div>
+    <div class="card"><h2>Failed rounds since 10 Oct</h2><p class="small" style="margin-bottom:6px">In every case the bet was cancelled, so no player was charged.</p><table id="failed"></table></div>
+  </div>
+  <div class="card flat" style="margin-top:16px"><h2>What this means for support</h2><p style="margin-top:6px">88 of 200 unpaid rounds are losses where only the zero close was refused: the assistant closes those alone, with proof. The 112 refused wins need one decision from tech: who sends the credit again, and is there a retry job. Almost every refusal is SESSION_EXPIRED on ayg, which most likely means the player session ends long before the 24 hour auto close sends the credit.</p></div>
+</main>
+<script src="/assets/app.js"></script><script src="/assets/data.js"></script>
+<script>
+KS.shell("/insights");KS.gate(()=>{});
+const T=KS.TOTALS,$=KS.$;
+$("#kpis").innerHTML=[[T.unpaid,"unpaid rounds"],[T.refusedWins,"wins refused"],[T.losses,"losses, nothing owed"],[T.failedSince10Oct,"failed rounds since 10 Oct"]].map(k=>'<div class="card stat"><div class="n">'+k[0]+'</div><div class="l">'+k[1]+"</div></div>").join("");
+const bar=(label,v,max,right)=>'<div style="display:grid;grid-template-columns:minmax(90px,170px) 1fr 64px;gap:10px;align-items:center;margin:9px 0"><span class="small">'+label+'</span><div style="height:8px;border-radius:99px;background:var(--soft);overflow:hidden"><i style="display:block;height:100%;width:'+(v/max*100)+'%;background:var(--grad)"></i></div><span class="small" style="text-align:right">'+right+"</span></div>";
+const wm=Math.max(...T.byWallet.map(w=>w[1]));$("#wallets").innerHTML=T.byWallet.map(w=>bar(w[0],w[1],wm,w[1]+" · <b>"+w[2]+"</b>")).join("");
+const rm=Math.max(...T.reasons.map(r=>r[1]));$("#reasons").innerHTML=T.reasons.map(r=>bar(r[0],r[1],rm,r[1])).join("");
+$("#bursts").innerHTML="<thead><tr><th>Wallet · operator</th><th>Refused</th><th>Max in 15 min</th><th>When</th></tr></thead><tbody>"+T.bursts.map(b=>"<tr><td>"+b[0]+"</td><td>"+b[1]+"</td><td><b>"+b[2]+'</b></td><td class="small">'+b[3]+"</td></tr>").join("")+"</tbody>";
+$("#failed").innerHTML="<thead><tr><th>Reason</th><th>Rounds</th></tr></thead><tbody>"+T.failed.map(f=>"<tr><td>"+f[0]+"</td><td>"+f[1]+"</td></tr>").join("")+"</tbody>";
+</script>
+</body></html>

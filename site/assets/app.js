@@ -1,0 +1,116 @@
+// Kerma Support · shared shell and helpers
+window.KS = window.KS || {};
+(function () {
+  KS.API_URL = "https://iuaugijqqnzfsrjebdxh.supabase.co/functions/v1/support-api";
+  KS.LOGO = "https://clients.kermagames.com/assets/logo/kerma-line-graphite.svg";
+  KS.MARK = "https://clients.kermagames.com/assets/logo/kerma-mark.svg";
+  const $ = (s, el) => (el || document).querySelector(s);
+  KS.$ = $;
+  KS.esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  KS.num = (n) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  KS.utc = (t) => new Date(t).toISOString().replace("T", " ").slice(0, 16) + " UTC";
+  KS.ago = (t) => {
+    const s = Math.round((Date.now() - new Date(t).getTime()) / 1000);
+    if (s < 60) return "just now";
+    if (s < 3600) return Math.floor(s / 60) + " min ago";
+    if (s < 86400) return Math.floor(s / 3600) + " h ago";
+    return Math.floor(s / 86400) + " d ago";
+  };
+  KS.due = (t, status) => {
+    if (!t || status !== "open") return '<span class="muted small">no clock</span>';
+    const m = Math.round((new Date(t).getTime() - Date.now()) / 60000);
+    if (m < 0) return '<span class="due late">' + (m > -60 ? -m + " min" : Math.round(-m / 60) + " h") + " overdue</span>";
+    return '<span class="due">' + (m < 60 ? m + " min" : Math.round(m / 60) + " h") + " left</span>";
+  };
+  KS.prio = (p) => '<span class="tag ' + KS.esc(p) + '">' + (p === "AUTO" ? "Auto" : KS.esc(p)) + "</span>";
+  KS.status = (s) => '<span class="st ' + KS.esc(s) + '">' + KS.esc(String(s).replace("_", " ")) + "</span>";
+  KS.txTable = (tx) => !tx || !tx.length ? "" : '<table><thead><tr><th>Step</th><th>Amount</th><th>Status</th><th>Wallet answer</th></tr></thead><tbody>' + tx.map((t) => '<tr><td>' + (t.type === "withdraw" ? "Bet" : "Win credit") + '</td><td>' + KS.num(t.amount) + " " + KS.esc(t.currency) + '</td><td class="' + (t.status === "finished" ? "ok" : "bad") + '">' + KS.esc(t.status) + "</td><td>" + KS.esc(t.answer || "ok") + "</td></tr>").join("") + "</tbody></table>";
+
+  KS.api = async function (payload, headers) {
+    try {
+      const r = await fetch(KS.API_URL, { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, headers || {}), body: JSON.stringify(payload) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok && !d.error) d.error = "The support service answered with error " + r.status + ".";
+      d._status = r.status;
+      return d;
+    } catch (e) {
+      return { error: "Can't reach the support service. Check your connection and try again.", _status: 0 };
+    }
+  };
+
+  let toastT;
+  KS.toast = (msg) => {
+    let el = $(".toast");
+    if (!el) { el = document.createElement("div"); el.className = "toast"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+    el.textContent = msg; el.classList.add("show");
+    clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2600);
+  };
+
+  // ---------- Kerma team sign in (one time code by email) ----------
+  try { const s = JSON.parse(localStorage.getItem("ks_staff") || "null"); if (s && s.exp > Date.now()) KS.staff = s; } catch (e) {}
+  KS.staffApi = (payload) => KS.api(payload, KS.staff ? { Authorization: "Bearer " + KS.staff.token } : {}).then((d) => { if (d._status === 401 && /team sign in/i.test(d.error || "")) { KS.signOut(); } return d; });
+  KS.signOut = () => { try { localStorage.removeItem("ks_staff"); localStorage.removeItem("ks_session"); } catch (e) {} location.reload(); };
+  KS.gate = function (ready) {
+    const main = document.querySelector("main");
+    if (KS.staff) { ready(); return; }
+    main.hidden = true;
+    const box = document.createElement("section");
+    box.className = "auth";
+    box.innerHTML = '<div class="auth-box"><img src="' + KS.MARK + '" alt=""><h1>Kerma <span class="g">Support</span></h1>' +
+      '<form id="ks-a" class="field" novalidate><label class="sr" for="ks-e">Work email</label><input id="ks-e" type="email" autocomplete="email" placeholder="Work email" required><button class="btn dark round-btn" aria-label="Send code">→</button></form>' +
+      '<form id="ks-b" class="field" novalidate hidden><label class="sr" for="ks-c">Code</label><input id="ks-c" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 digit code" style="letter-spacing:.3em;font-size:18px"><button class="btn dark round-btn" aria-label="Sign in">→</button></form>' +
+      '<div id="ks-m" class="hint" role="status">Kerma team only. We email you a one time code.</div><div id="ks-x" class="alert" role="alert" hidden></div>' +
+      '<p class="hint"><button class="btn ghost" id="ks-back" type="button" hidden>Use another email</button></p><p class="hint">You stay signed in for 12 hours.</p></div>';
+    main.after(box);
+    const e = $("#ks-e"), c = $("#ks-c"), err = (m) => { $("#ks-x").textContent = m; $("#ks-x").hidden = !m; };
+    e.focus();
+    $("#ks-a").onsubmit = async (ev) => {
+      ev.preventDefault(); err("");
+      if (!/^\S+@\S+\.\S+$/.test(e.value.trim())) { err("Enter your work email."); return; }
+      const b = $("#ks-a button"); b.disabled = true;
+      const d = await KS.api({ action: "staff_code", email: e.value.trim() }); b.disabled = false;
+      if (d.error) { err(d.error); return; }
+      $("#ks-a").hidden = true; $("#ks-b").hidden = false; $("#ks-back").hidden = false;
+      $("#ks-m").textContent = "If " + e.value.trim() + " belongs to the Kerma team, a code is on its way. It works for 10 minutes."; c.focus();
+    };
+    c.oninput = () => { c.value = c.value.replace(/\D/g, "").slice(0, 6); if (c.value.length === 6) $("#ks-b").requestSubmit(); };
+    $("#ks-b").onsubmit = async (ev) => {
+      ev.preventDefault(); err("");
+      const b = $("#ks-b button"); b.disabled = true;
+      const d = await KS.api({ action: "staff_verify", email: e.value.trim(), code: c.value }); b.disabled = false;
+      if (d.error) { err(d.error); c.select(); return; }
+      KS.staff = { token: d.token, name: d.staff.name, email: d.staff.email, role: d.staff.role, exp: Date.now() + 12 * 3600e3 };
+      try { localStorage.setItem("ks_staff", JSON.stringify(KS.staff)); } catch (x) {}
+      box.remove(); main.hidden = false; KS.paintUser(); ready();
+    };
+    $("#ks-back").onclick = () => { $("#ks-b").hidden = true; $("#ks-a").hidden = false; $("#ks-back").hidden = true; c.value = ""; err(""); $("#ks-m").textContent = "Kerma team only. We email you a one time code."; e.focus(); };
+  };
+  KS.paintUser = () => {
+    const slot = $("#ks-user"); if (!slot) return;
+    slot.innerHTML = KS.staff ? '<span class="small muted">' + KS.esc(KS.staff.name) + '</span> <button class="btn ghost" id="ks-out" type="button">Sign out</button>' : "";
+    const o = $("#ks-out"); if (o) o.onclick = KS.signOut;
+  };
+
+  KS.shell = function (active) {
+    const links = [["/", "Overview"], ["/portal", "Client portal"], ["/console", "Support console"], ["/insights", "Insights"]];
+    const a = (h, t) => '<a href="' + h + '"' + (h === active ? ' aria-current="page"' : "") + ">" + t + "</a>";
+    const nav = document.createElement("header");
+    nav.className = "nav";
+    nav.innerHTML = '<div class="in"><a class="brand" href="/" aria-label="Kerma Support home"><img src="' + KS.LOGO + '" alt="Kerma"><span>Support</span></a>' +
+      '<nav class="links" aria-label="Main">' + links.map((l) => a(l[0], l[1])).join("") + '<span class="mode" title="Answers are reviewed by Kerma before anything reaches operators"><i></i>Shadow mode</span><span id="ks-user"></span></nav>' +
+      '<button class="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span></button></div>';
+    const sheet = document.createElement("div");
+    sheet.className = "sheet";
+    sheet.innerHTML = links.map((l) => a(l[0], l[1])).join("");
+    document.body.prepend(sheet);
+    document.body.prepend(nav);
+    const b = $(".burger", nav);
+    b.onclick = () => { const o = sheet.classList.toggle("open"); b.setAttribute("aria-expanded", o); };
+    const f = document.createElement("footer");
+    f.innerHTML = '<div class="wrap"><span>© 2026 Kerma Games · Support</span><span>Shadow mode: round data is read from the back office, never changed. Nothing reaches operators without review.</span></div>';
+    document.body.append(f);
+    KS.paintUser();
+    if (KS.staff) { const so = document.createElement("a"); so.href = "#"; so.textContent = "Sign out (" + KS.staff.name + ")"; so.onclick = (e) => { e.preventDefault(); KS.signOut(); }; sheet.appendChild(so); }
+    const fav = document.createElement("link"); fav.rel = "icon"; fav.href = KS.MARK; document.head.appendChild(fav);
+  };
+})();

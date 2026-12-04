@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kerma Support</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css"></head>
+<body>
+<main>
+  <section class="wrap glow" style="text-align:center;padding:84px 22px 36px">
+    <span class="eyebrow">Kerma Games Support</span>
+    <h1 style="font-size:clamp(40px,7vw,72px);line-height:1.02;letter-spacing:-.035em;margin:0 0 18px;font-weight:700">Support that <span class="g">answers.</span></h1>
+    <p style="font-size:19px;color:var(--ink2);max-width:660px;margin:0 auto 28px">One assistant for every operator we work with. It reads the round in our back office, sends the proof, and calls a person only when a person is really needed.</p>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><a class="btn dark lg" href="/portal">Open the client portal</a><a class="btn line lg" href="/console">Open the support console</a></div>
+  </section>
+
+  <section class="wrap" style="padding:20px 22px 10px">
+    <div class="grid g4" id="kpis"></div>
+    <p class="small muted" style="margin-top:12px">From the 200 most recent unpaid rounds in the back office, 23 Nov to 3 Dec 2026.</p>
+  </section>
+
+  <section class="wrap" style="padding:56px 22px 0">
+    <h2 style="font-size:clamp(28px,4vw,40px);letter-spacing:-.03em;margin:0 0 8px">How a ticket moves.</h2>
+    <p style="color:var(--ink2);font-size:17px;max-width:640px;margin:0 0 26px">It starts in the client portal. Slack, Telegram and email will land in the same assistant next.</p>
+    <div class="grid g3">
+      <div class="card"><span class="tag AUTO">1</span><h3 style="margin-top:12px">Only named people ask</h3><p>Each operator names who may open tickets. Access sets the wallet, so nobody types a brand.</p></div>
+      <div class="card"><span class="tag AUTO">2</span><h3 style="margin-top:12px">Round ID or nothing</h3><p>Without a round or transaction ID the clock is paused until it arrives.</p></div>
+      <div class="card"><span class="tag AUTO">3</span><h3 style="margin-top:12px">The round is read, not touched</h3><p>Bets, the win and what the operator's wallet answered. Read only, always.</p></div>
+      <div class="card"><span class="tag AUTO">4</span><h3 style="margin-top:12px">Paid? Proof and close</h3><p>The round history goes out at once. Same for losses and bets that never went through.</p></div>
+      <div class="card"><span class="tag P2">5</span><h3 style="margin-top:12px">Money owed? A person decides</h3><p>A refused win is P3, or P2 above 1,000x the bet or inside a wallet incident.</p></div>
+      <div class="card"><span class="tag P1">6</span><h3 style="margin-top:12px">P1 only after a check</h3><p>Live game or test, logs, other operators. Then the call goes out with the Telegram reference.</p></div>
+    </div>
+  </section>
+
+  <section class="wrap" style="padding:56px 22px 0">
+    <h2 style="font-size:clamp(28px,4vw,40px);letter-spacing:-.03em;margin:0 0 8px">Priority comes from the issue.</h2>
+    <p style="color:var(--ink2);font-size:17px;max-width:640px;margin:0 0 26px">Not from who shouts loudest. A Slack group reviews what the assistant set.</p>
+    <div class="grid g4">
+      <div class="card"><span class="tag P1">P1 · 15 min</span><h3 style="margin-top:12px">Critical</h3><p>Bets failing on live games across players. Around the clock, with a call.</p></div>
+      <div class="card"><span class="tag P2">P2 · 1 hour</span><h3 style="margin-top:12px">High</h3><p>A large win refused, or a wallet incident hitting many rounds.</p></div>
+      <div class="card"><span class="tag P3">P3 · 4 hours</span><h3 style="margin-top:12px">Normal</h3><p>A single win refused by the operator's wallet.</p></div>
+      <div class="card"><span class="tag P4">P4 · next day</span><h3 style="margin-top:12px">Low</h3><p>Questions and config: max bet, RTP options, game IDs.</p></div>
+    </div>
+  </section>
+</main>
+<script src="/assets/app.js"></script><script src="/assets/data.js"></script>
+<script>
+KS.shell("/");KS.gate(()=>{});
+const T=KS.TOTALS;
+document.getElementById("kpis").innerHTML=[[T.unpaid,"unpaid rounds in 10 days"],[T.refusedWins,"wins refused by the operator wallet"],[T.losses,"losses the assistant can close alone"],[T.autoClosed24h,"closed automatically after 24 hours"]].map(k=>'<div class="card stat"><div class="n">'+k[0]+'</div><div class="l">'+k[1]+"</div></div>").join("");
+</script>
+</body></html>
