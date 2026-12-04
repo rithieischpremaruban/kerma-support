@@ -16,6 +16,7 @@ const db = createClient(SB_URL, SERVICE_KEY, { auth: { persistSession: false, au
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, authorization, apikey", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (d: unknown, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json", ...CORS } });
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+const OLD_ROUND = /\b01[0-9A-HJKMNP-TV-Z]{24}\b/; // round IDs from the platform before RGS V2 (Oct 2026)
 const SLA_MIN: Record<string, number> = { P1: 15, P2: 60, P3: 240, P4: 1440 };
 const STATUSES = ["open", "waiting_client", "closed", "blocked"];
 
@@ -335,6 +336,14 @@ Deno.serve(async (req) => {
       const m = text.match(UUID);
       const read = await understand(text, op.label);
       const lang = read?.lang;
+      const old = !m ? text.match(OLD_ROUND) : null;
+      if (old) {
+        const reply = await say(`Thanks, I have round ${old[0]}. It is from Kerma's platform before October 2026, so a Kerma engineer looks it up by hand and answers here with the round history. You don't need to do anything else.`, lang);
+        const row = { operator_key: s.op, user_email: s.email, round_id: old[0], kind: "manual_check", priority: "P3", status: "open", label: "Old round, needs a manual check", reply, internal: "Round ID from the platform before RGS V2 (Oct 2026). Look it up in the old records, read only.", data_source: "operator report" };
+        const tk = await open(row, { text });
+        await note(tk.ref, row);
+        return json({ lang, ticket: tk.ref, priority: "P3", status: "open", label: row.label, reply });
+      }
       if (!m && read && (read.intent === "question" || read.intent === "other")) {
         const sure = read.intent === "question" && read.confident && !!read.answer;
         const review = dry && body.review === "off" ? false : (await setting("review_mode")) !== "off";

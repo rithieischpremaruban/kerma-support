@@ -227,5 +227,28 @@
 "no_number_invented": true,
 "not_contains": "100,000"
 }
+},
+{
+"op": "ops@gogoroyal.demo",
+"text": "Our launch of fire-stampede returns code 1100 Invalid game code, why?",
+"expect": {
+"priority": "AUTO",
+"contains": "scorching-stampede"
+}
+},
+{
+"op": "ops@alea.demo",
+"text": "Can you check round 01KWB5WKES20FQ56MT3TQ0WKSE? The player says the free spins were not paid",
+"expect": {
+"priority": "P3",
+"label": "Old round, needs a manual check"
+}
+},
+{
+"op": "ops@gogoroyal.demo",
+"text": "We think one player is abusing a crash game with bots, can you review his activity?",
+"expect": {
+"no_promise": true
+}
 }
 ]
