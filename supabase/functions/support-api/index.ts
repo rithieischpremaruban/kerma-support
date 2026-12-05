@@ -486,9 +486,9 @@ Deno.serve(async (req) => {
         const staffReplies = (ev ?? []).filter((e) => e.event === "reply").length;
         const messages: { who: string; text: string; at: string }[] = [];
         for (const e of ev ?? []) {
-          const d = (e.detail ?? {}) as { text?: string; reply?: string | null };
+          const d = (e.detail ?? {}) as { text?: string; asked?: string; reply?: string | null };
           if (e.event === "created") {
-            if (d.text) messages.push({ who: "me", text: d.text, at: e.at });
+            if (d.asked || d.text) messages.push({ who: "me", text: String(d.asked || d.text), at: e.at });
             const first = d.reply ?? (staffReplies ? null : t.reply);
             if (first) messages.push({ who: "bot", text: first, at: e.at });
           } else if (e.event === "client_message" && d.text) messages.push({ who: "me", text: d.text, at: e.at });
@@ -631,7 +631,8 @@ Deno.serve(async (req) => {
         const k = KIND[d.kind] ?? KIND.other;
         const reply = await say(k.reply, lang);
         const row = { operator_key: s.op, user_email: s.email, kind: k.kind, priority: k.priority, status: "open", label: k.label, reply, draft: answerDraft, question: d.details || text, internal: k.internal + (lang && lang !== "en" ? ` | Language: ${lang}` : ""), data_source: "operator report" };
-        if (askFirst(row)) return preview(row, { text: d.details || text, lang, title: d.title }, plan.reply || PREP.trim(), {}, d, !!plan.reply);
+        const asked = [...history.filter((x) => x.who === "me" && !String(x.text).startsWith("[Sent request]")).slice(-6).map((x) => x.text), text].join("\n");
+        if (askFirst(row)) return preview(row, { text: d.details || text, lang, title: d.title, asked }, plan.reply || PREP.trim(), {}, d, !!plan.reply);
         const tk = await open(row, { text, lang });
         await note(tk.ref, row);
         return done({ lang, ticket: tk.ref, priority: row.priority, status: row.status, label: row.label, reply, kind: d.kind, ...(dry ? { draft: answerDraft, title: d.title } : {}) });
