@@ -36,7 +36,10 @@ async function slack(method: string, body: Record<string, unknown>) {
 const names = new Map<string, string>();
 async function who(user: string) {
   if (names.has(user)) return names.get(user)!;
-  const d = await slack("users.info", { user });
+  // users.info only takes form or query parameters, not a JSON body
+  const token = (Deno.env.get("SUPPORT_SLACK_BOT_TOKEN") ?? "").trim();
+  const d = await fetch(`https://slack.com/api/users.info?user=${encodeURIComponent(user)}`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()).catch(() => ({})) as Record<string, unknown>;
+  if (!d.ok) { console.error("slack users.info", d.error); return "Kerma team"; }
   const u = d.user as { real_name?: string; name?: string; profile?: { display_name?: string; real_name?: string } } | undefined;
   const n = u?.profile?.real_name || u?.real_name || u?.profile?.display_name || u?.name || "Kerma team";
   names.set(user, n);
