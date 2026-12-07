@@ -28,6 +28,8 @@ async function signed(req: Request, raw: string) {
 async function setting(key: string) { const { data } = await db.from("support_settings").select("value").eq("key", key).maybeSingle(); return data?.value ?? null; }
 async function slack(method: string, body: Record<string, unknown>) {
   const token = (Deno.env.get("SUPPORT_SLACK_BOT_TOKEN") ?? "").trim();
+  // Hard rule: writes go only into the internal support channel, never into an operator channel the bot listens to
+  if (method.startsWith("chat.") && body.channel && body.channel !== (await setting("slack_channel"))) { console.error("slack blocked: not the support channel", body.channel); return { ok: false, error: "blocked_channel" } as Record<string, unknown>; }
   const r = await fetch(`https://slack.com/api/${method}`, { method: "POST", headers: { "Content-Type": "application/json; charset=utf-8", Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
   const d = await r.json().catch(() => ({})) as Record<string, unknown>;
   if (!d.ok) console.error("slack " + method, d.error, JSON.stringify(d.response_metadata ?? "").slice(0, 300));
@@ -104,10 +106,23 @@ async function setStatus(t: Record<string, unknown>, to: string, by: string) {
   await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: by, event: "status", detail: { from: t.status, to, via: "slack" } });
 }
 
+// An operator channel the bot listens to (Slack Connect): hand the message to support-api, which drafts internally and learns
+async function onWatched(e: Record<string, unknown>) {
+  const token = (Deno.env.get("SUPPORT_SLACK_BOT_TOKEN") ?? "").trim();
+  const link = await fetch(`https://slack.com/api/chat.getPermalink?channel=${encodeURIComponent(String(e.channel))}&message_ts=${encodeURIComponent(String(e.ts))}`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()).catch(() => ({})) as { permalink?: string };
+  const key = await setting("cron_key");
+  const r = await fetch(`${SB_URL}/functions/v1/support-api`, { method: "POST", headers: { "Content-Type": "application/json", "x-cron-key": String(key ?? "") }, body: JSON.stringify({ action: "channel_event", event: { channel: e.channel, ts: e.ts, thread_ts: e.thread_ts ?? "", team: e.user_team ?? e.team ?? "", user: e.user, text: e.text, permalink: link.permalink ?? "" } }) });
+  console.log("channel_event", r.status, (await r.text()).slice(0, 200));
+}
 // A message in a ticket thread written by a person: keep it as an internal note and offer to send it
 async function onMessage(e: Record<string, unknown>) {
-  if (e.bot_id || e.subtype || !e.thread_ts || e.thread_ts === e.ts || !e.user || !String(e.text ?? "").trim()) return;
-  if (e.channel !== (await setting("slack_channel"))) return;
+  if (e.bot_id || (e.subtype && e.subtype !== "thread_broadcast") || !e.user || !String(e.text ?? "").trim()) return;
+  if (e.channel !== (await setting("slack_channel"))) {
+    const { data: w } = await db.from("support_operators").select("key").contains("slack_channels", [String(e.channel)]).maybeSingle();
+    if (w) await onWatched(e);
+    return;
+  }
+  if (!e.thread_ts || e.thread_ts === e.ts) return;
   const { data: t } = await db.from("support_tickets").select("*").eq("slack_ts", String(e.thread_ts)).maybeSingle();
   if (!t) return;
   const by = await who(String(e.user));

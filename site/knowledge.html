@@ -34,15 +34,15 @@
 KS.shell("/knowledge");
 const $=KS.$,esc=KS.esc;
 let E=[],F="on",Q="",cur=null;
-const FILTERS=[["on","On"],["learned","Learned from answers"],["off","Off"],["all","All"]];
+const FILTERS=[["review","To review"],["on","On"],["learned","Learned from answers"],["off","Off"],["all","All"]];
 FILTERS.forEach(([k])=>{const b=document.createElement("button");b.className="chip";b.dataset.k=k;b.onclick=()=>{F=k;draw()};$("#filters").appendChild(b)});
-const src=e=>(e.tags||[]).includes("learned")?"Learned":(e.tags||[]).includes("team")?"Team":e.source_url&&/atlassian/.test(e.source_url)?"Confluence":e.source_url&&/google/.test(e.source_url)?"Math sheet":"Kerma";
-const match=e=>F==="all"?true:F==="off"?!e.active:F==="learned"?(e.tags||[]).includes("learned"):e.active;
+const src=e=>(e.tags||[]).includes("slack")?"Slack":(e.tags||[]).includes("learned")?"Learned":(e.tags||[]).includes("team")?"Team":e.source_url&&/atlassian/.test(e.source_url)?"Confluence":e.source_url&&/google/.test(e.source_url)?"Math sheet":"Kerma";
+const match=e=>F==="all"?true:F==="off"?!e.active:F==="learned"?(e.tags||[]).includes("learned"):F==="review"?!e.active&&(e.tags||[]).includes("review"):e.active;
 async function load(){const d=await KS.staffApi({action:"kb_list"});if(d.error){$("#list").innerHTML='<div class="alert">'+esc(d.error)+"</div>";return;}E=d.entries||[];draw();}
 function draw(){
   document.querySelectorAll("#filters .chip").forEach(b=>{const k=b.dataset.k,o=F;F=k;const n=E.filter(match).length;F=o;b.textContent=FILTERS.find(f=>f[0]===k)[1]+" · "+n;b.setAttribute("aria-pressed",k===F)});
   const q=Q.toLowerCase();const L=E.filter(match).filter(e=>!q||(e.title+" "+e.body).toLowerCase().includes(q));
-  $("#list").innerHTML=L.length?L.map(e=>'<button class="row" data-id="'+e.id+'"><span><span class="tag '+(e.active?(e.audience==="internal"?"P3":"AUTO"):"P1")+'">'+esc(e.active?src(e):"Off")+'</span></span><span><div class="t1">'+esc(e.title)+'</div><div class="t2">'+esc(e.body.slice(0,140))+(e.body.length>140?"…":"")+'</div></span><span class="small muted">'+KS.ago(e.updated_at)+"</span></button>").join(""):'<div class="empty"><b>Nothing here</b>No entry matches this view.</div>';
+  $("#list").innerHTML=L.length?L.map(e=>'<button class="row" data-id="'+e.id+'"><span><span class="tag '+(e.active?(e.audience==="internal"?"P3":"AUTO"):"P1")+'">'+esc(e.active?src(e):(e.tags||[]).includes("review")?"To review":"Off")+'</span></span><span><div class="t1">'+esc(e.title)+'</div><div class="t2">'+esc(e.body.slice(0,140))+(e.body.length>140?"…":"")+'</div></span><span class="small muted">'+KS.ago(e.updated_at)+"</span></button>").join(""):'<div class="empty"><b>Nothing here</b>No entry matches this view.</div>';
   document.querySelectorAll("#list .row").forEach(r=>r.onclick=()=>open(E.find(e=>e.id===Number(r.dataset.id))));
 }
 function open(e){

@@ -1,0 +1,34 @@
+# Kerma Support app for the real workspace (trivelta.slack.com).
+# Install: api.slack.com/apps > Create New App > From a manifest > paste this > Install to Workspace (needs a workspace admin).
+# Then: put the Bot User OAuth Token into SUPPORT_SLACK_BOT_TOKEN and the Signing Secret into SLACK_SIGNING_SECRET (Supabase project kerma-support, Edge Functions > Secrets),
+# set support_settings.slack_channel to the internal channel (#kerma-support-test, C0CPJ2C7QNN), and /invite @Kerma Support into that channel
+# and into every operator channel it should listen to (for example #kerma-alea-tech).
+# The bot writes only into the internal channel. Writing into any other channel is blocked in code.
+display_information:
+  name: Kerma Support
+  description: Reads operator channels, drafts round answers internally, learns from Kerma answers.
+features:
+  bot_user:
+    display_name: Kerma Support
+    always_online: true
+oauth_config:
+  scopes:
+    bot:
+      - channels:history
+      - groups:history
+      - channels:read
+      - groups:read
+      - chat:write
+      - users:read
+settings:
+  event_subscriptions:
+    request_url: https://iuaugijqqnzfsrjebdxh.supabase.co/functions/v1/slack-events
+    bot_events:
+      - message.channels
+      - message.groups
+  interactivity:
+    is_enabled: true
+    request_url: https://iuaugijqqnzfsrjebdxh.supabase.co/functions/v1/slack-events
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false
