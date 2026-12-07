@@ -2,44 +2,73 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Issues · Kerma Support</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css">
 <style>
-.frow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 16px}
-.frow .sel{width:auto;min-width:170px}
-.hb{display:grid;grid-template-columns:minmax(120px,190px) 1fr 92px;gap:10px;align-items:center;padding:6px 8px;margin:0 -8px;border-radius:10px;cursor:pointer}
+.top{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:0 0 16px}
+.top .left{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.top .sel{width:auto;min-width:170px}
+.dl{display:flex;gap:8px}
+.sum{background:#fff;border-radius:var(--r);box-shadow:var(--sh);padding:22px 24px;margin-bottom:16px}
+.sum h2{margin:0 0 10px}
+.sum ol{margin:0;padding-left:20px}
+.sum li{margin:7px 0;font-size:15.5px;line-height:1.5}
+.sum li b{font-weight:650}
+.hb{display:grid;grid-template-columns:minmax(120px,200px) 1fr 76px;gap:12px;align-items:center;padding:7px 8px;margin:0 -8px;border-radius:10px;cursor:pointer}
 .hb:hover,.hb.on{background:var(--soft)}
 .hb .tr{height:10px;border-radius:99px;background:var(--soft);overflow:hidden}
 .hb .tr i{display:block;height:100%;border-radius:4px;background:var(--acc)}
-.hb .v{text-align:right;font-size:12.5px;color:var(--ink2)}
-.wk{display:flex;align-items:flex-end;gap:6px;height:150px;padding-top:8px}
+.hb .v{text-align:right;font-size:13px;color:var(--ink2)}
+.hb .v b{color:var(--ink)}
+.more{background:none;border:0;padding:8px 0 0;font-size:13px;color:var(--ink2);cursor:pointer;text-decoration:underline}
+.wk{display:flex;align-items:flex-end;gap:6px;height:140px;padding-top:8px}
 .wk div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px}
 .wk b{display:block;width:100%;max-width:34px;background:var(--acc);border-radius:4px 4px 0 0;min-height:2px}
 .wk span{font-size:11px;color:var(--ink3);white-space:nowrap}
 .wk em{font-style:normal;font-size:11.5px;color:var(--ink2)}
-.mx td,.mx th{text-align:center;font-size:12.5px}
-.mx td:first-child,.mx th:first-child{text-align:left}
-.mx td.c{border-radius:6px}
 .lst td{font-size:13px;vertical-align:top}
 .lst select{font-size:12px;padding:3px 6px;border-radius:8px;border:1px solid var(--line2);max-width:200px}
-.note{font-size:12.5px;color:var(--ink2);margin-top:8px}
+.fx td{font-size:13.5px;vertical-align:top}
 main .grid.g2{align-items:start}
+.printhead{display:none}
+@media print{
+  @page{size:A4;margin:14mm}
+  body{background:#fff}
+  .nav,.sheet,footer,.top,.more,.noprint,.toast{display:none!important}
+  .printhead{display:block;margin:0 0 10px;font-size:12px;color:#555}
+  .wrap{max-width:none;padding:0}
+  .page-head{margin-bottom:8px}
+  .card,.sum{box-shadow:none;border:1px solid #ddd;break-inside:avoid}
+  .grid.g4{grid-template-columns:repeat(4,1fr)!important}
+  .grid.g2{grid-template-columns:1fr!important}
+  .hb{padding:3px 0;margin:0;grid-template-columns:minmax(0,240px) 1fr 70px}
+  .lst select{border:0;-webkit-appearance:none;appearance:none;padding:0}
+  .listcard{break-before:page;break-inside:auto!important}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 </style></head>
 <body>
 <main class="wrap glow">
-  <div class="page-head"><span class="eyebrow">Insights · operator issues</span><h1>What operators report, game by game</h1><p>Every request an operator raises in Slack or in the Support Center, sorted by game and by kind of problem. Click a game or a type to filter the list below.</p></div>
-  <div class="frow">
-    <label class="sr" for="fop">Operator</label><select id="fop" class="sel"></select>
-    <div class="chips" id="fper"></div>
-    <div class="chips" id="fkind"></div>
-    <button class="btn sm ghost" id="freset" hidden>Clear filter</button>
+  <div class="page-head"><span class="eyebrow">Issues</span><h1>What operators report to Kerma</h1><p>Every request an operator raises in Slack or in the Support Center, by game and by kind of problem.</p></div>
+  <div class="printhead" id="printhead"></div>
+  <div class="top">
+    <div class="left">
+      <label class="sr" for="fop">Operator</label><select id="fop" class="sel"></select>
+      <div class="chips" id="fper"></div>
+      <button class="btn sm ghost" id="freset" hidden>Show all games and problems</button>
+    </div>
+    <div class="dl"><button class="btn sm" id="xls" type="button">Download Excel</button><button class="btn sm dark" id="pdf" type="button">Download PDF</button></div>
   </div>
+
+  <section class="sum" aria-labelledby="sumh"><h2 id="sumh">In short</h2><ol id="summary"><li class="muted">Loading…</li></ol></section>
+
   <div class="grid g4" id="kpis"></div>
+
   <div class="grid g2" style="margin-top:16px">
-    <div class="card"><h2>Reports by game</h2><p class="small" style="margin-bottom:10px">Bar: reports. Right: reports · rounds named in them.</p><div id="bygame"></div></div>
-    <div class="card"><h2>Reports by type</h2><p class="small" style="margin-bottom:10px">What the operator said was wrong.</p><div id="bytype"></div></div>
-    <div class="card"><h2>Reports per week</h2><p class="small">Week starting Monday. Hover a bar for the count.</p><div class="wk" id="weeks"></div></div>
-    <div class="card"><h2>Confirmed faults on Kerma's side</h2><p class="small" style="margin-bottom:6px">Everything else in this view was explained by the game rules or was a request.</p><table id="defects"></table></div>
+    <div class="card"><h2>Which games</h2><p class="small" style="margin-bottom:10px">Reports per game. Click a game to see only its reports.</p><div id="bygame"></div></div>
+    <div class="card"><h2>What went wrong</h2><p class="small" style="margin-bottom:10px">Reports per kind of problem. Click to filter.</p><div id="bytype"></div></div>
+    <div class="card"><h2>Reports per week</h2><p class="small">Weeks start on Monday. * means the week is still running.</p><div class="wk" id="weeks"></div></div>
+    <div class="card"><h2>Real faults on Kerma's side</h2><p class="small" style="margin-bottom:6px">Bugs that were confirmed and fixed or are being fixed.</p><table class="fx" id="defects"></table></div>
   </div>
-  <div class="card" style="margin-top:16px;overflow:auto"><h2>Game by type</h2><p class="small" style="margin-bottom:6px">Top games against the most common types. Darker means more reports.</p><table class="mx" id="matrix"></table></div>
-  <div class="card" style="margin-top:16px;overflow:auto"><h2 id="lhead">All reports</h2><p class="small" style="margin-bottom:6px"><span id="edithint">A wrong game or type can be corrected here; the charts follow.</span></p><table class="lst" id="list"></table></div>
+
+  <div class="card listcard" style="margin-top:16px;overflow:auto"><h2 id="lhead">All reports</h2><p class="small" style="margin-bottom:6px" id="edithint">Each row links to the original message or ticket.</p><table class="lst" id="list"></table><button class="more noprint" id="listmore" hidden></button></div>
 </main>
 <script src="/assets/app.js"></script>
 <script>
@@ -47,51 +76,92 @@ KS.shell("/issues");
 const $=KS.$,esc=KS.esc,EDIT=!(KS.staff&&KS.staff.role==="viewer");
 const REQ=["Brand setup","RTP or exposure setting","Game catalogue or game IDs"];
 const SRC={"slack-history":"Slack","slack-live":"Slack","portal":"Support Center"};
-let D={issues:[],defects:[],operators:[],types:[],games:[]},OP="",PER="60",KIND="problems",G=null,T=null;
-const PERS=[["30","30 days"],["60","60 days"],["90","90 days"],["all","All"]],KINDS=[["problems","Problems"],["requests","Setup requests"],["all","Everything"]];
-function chips(id,list,get,set){const box=$("#"+id);box.innerHTML="";list.forEach(([k,l])=>{const b=document.createElement("button");b.className="chip";b.textContent=l;b.setAttribute("aria-pressed",get()===k);b.onclick=()=>{set(k);draw()};box.appendChild(b)})}
+const EXPLAINED=["Payout dispute","Open round, win not in wallet yet","Game rule question","Replay request"];
+let D={issues:[],defects:[],operators:[],types:[],games:[]},OP="",PER="60",G=null,T=null,GMORE=false,LMORE=false,PRINT=false;
+const PERS=[["30","Last 30 days"],["60","Last 60 days"],["90","Last 90 days"],["all","All time"]];
 const opLabel=k=>(D.operators.find(o=>o.key===k)||{}).label||k;
-function base(){
-  const since=PER==="all"?null:new Date(Date.now()-Number(PER)*864e5).toISOString().slice(0,10);
-  return D.issues.filter(i=>(!OP||i.operator_key===OP)&&(!since||i.reported_on>=since)&&(KIND==="all"||(KIND==="requests")===REQ.includes(i.issue_type)));
-}
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+function chips(){const box=$("#fper");box.innerHTML="";PERS.forEach(([k,l])=>{const b=document.createElement("button");b.className="chip";b.textContent=l;b.setAttribute("aria-pressed",PER===k);b.onclick=()=>{PER=k;draw()};box.appendChild(b)})}
+const since=()=>PER==="all"?null:new Date(Date.now()-Number(PER)*864e5).toISOString().slice(0,10);
+const periodText=()=>PER==="all"?"all time":"the last "+PER+" days";
+const inPeriod=i=>(!OP||i.operator_key===OP)&&(!since()||i.reported_on>=since());
+const problems=()=>D.issues.filter(i=>inPeriod(i)&&!REQ.includes(i.issue_type));
+const requests=()=>D.issues.filter(i=>inPeriod(i)&&REQ.includes(i.issue_type));
 const count=(rows,key)=>{const m=new Map();rows.forEach(r=>{const k=r[key];const v=m.get(k)||{n:0,r:0};v.n++;v.r+=Number(r.rounds||0);m.set(k,v)});return [...m.entries()].sort((a,b)=>b[1].n-a[1].n||a[0].localeCompare(b[0]))};
-function bars(id,rows,key,sel,setSel){
-  const c=count(rows,key),mx=Math.max(1,...c.map(x=>x[1].n));
-  $("#"+id).innerHTML=c.length?c.map(([k,v])=>'<div class="hb'+(sel===k?" on":"")+'" data-k="'+esc(k)+'" title="'+esc(k)+": "+v.n+" reports, "+v.r+' rounds" role="button" tabindex="0"><span class="small">'+esc(k)+'</span><div class="tr"><i style="width:'+(v.n/mx*100)+'%"></i></div><span class="v"><b>'+v.n+"</b> · "+v.r+"</span></div>").join(""):'<div class="empty">Nothing in this view.</div>';
+function bars(id,rows,sel,setSel,limit){
+  const key=id==="bygame"?"game":"issue_type";
+  let c=count(rows,key);const mx=Math.max(1,...c.map(x=>x[1].n)),total=c.length;
+  if(limit&&!PRINT&&c.length>limit)c=c.slice(0,limit);
+  $("#"+id).innerHTML=(c.length?c.map(([k,v])=>'<div class="hb'+(sel===k?" on":"")+'" data-k="'+esc(k)+'" title="'+esc(k)+": "+v.n+" reports, "+v.r+' rounds" role="button" tabindex="0"><span class="small">'+esc(k)+'</span><div class="tr"><i style="width:'+(v.n/mx*100)+'%"></i></div><span class="v"><b>'+v.n+"</b> · "+pct(v.n,rows.length)+"%</span></div>").join(""):'<div class="empty">Nothing in this period.</div>')+(c.length<total?'<button class="more">Show all '+total+"</button>":"");
   $("#"+id).querySelectorAll(".hb").forEach(e=>{const f=()=>{setSel(sel===e.dataset.k?null:e.dataset.k);draw()};e.onclick=f;e.onkeydown=ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();f()}}});
+  const m=$("#"+id+" .more");if(m)m.onclick=()=>{GMORE=true;draw()};
 }
 function monday(d){const x=new Date(d+"T00:00:00Z");const w=(x.getUTCDay()+6)%7;x.setUTCDate(x.getUTCDate()-w);return x.toISOString().slice(0,10)}
+function weeks(rows){const wk=new Map();rows.forEach(i=>{const m=monday(i.reported_on);wk.set(m,(wk.get(m)||0)+1)});const ks=[...wk.keys()].sort(),all=[];if(ks.length){let d=new Date(ks[0]+"T00:00:00Z");const end=new Date(ks[ks.length-1]+"T00:00:00Z");while(d<=end){all.push(d.toISOString().slice(0,10));d.setUTCDate(d.getUTCDate()+7)}}return all.map(w=>[w,wk.get(w)||0])}
+const nice=d=>new Date(d+"T00:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"});
+const dfs=()=>D.defects.filter(d=>(!OP||d.operator_key===OP));
+function summary(rows){
+  if(!rows.length)return["No reports in "+periodText()+"."];
+  const g=count(rows,"game").filter(x=>x[0]!=="Not named"&&x[0]!=="No game"),t=count(rows,"issue_type"),df=dfs(),open=df.filter(d=>!d.fixed_on);
+  const expl=rows.filter(i=>EXPLAINED.includes(i.issue_type)).length,req=requests().length;
+  const out=[];
+  out.push("<b>"+rows.length+" reports</b> in "+periodText()+(OP?" from "+esc(opLabel(OP)):"")+", naming "+rows.reduce((a,i)=>a+Number(i.rounds||0),0)+" player rounds.");
+  if(g[0])out.push("<b>"+esc(g[0][0])+"</b> is the most reported game: "+g[0][1].n+" reports, "+pct(g[0][1].n,rows.length)+"% of all."+(g[1]?" Next: "+esc(g[1][0])+" ("+g[1][1].n+")"+(g[2]?" and "+esc(g[2][0])+" ("+g[2][1].n+")":"")+".":""));
+  if(t[0])out.push("Most common problem: <b>"+esc(t[0][0].toLowerCase())+"</b> ("+t[0][1].n+")"+(t[1]?", then "+esc(t[1][0].toLowerCase())+" ("+t[1][1].n+")":"")+".");
+  out.push("<b>"+pct(expl,rows.length)+"% were explained by the game rules</b> (payout disputes, open rounds, rule questions, replays). <b>"+df.length+" real fault"+(df.length===1?"":"s")+"</b> on Kerma's side"+(open.length?", "+open.length+" still open ("+open.map(d=>esc(d.game)).join(", ")+")":df.length?", all fixed":"")+".");
+  if(req)out.push("Not counted above: "+req+" setup request"+(req===1?"":"s")+" (new brands, RTP or exposure settings, game catalogue).");
+  return out;
+}
 function draw(){
-  chips("fper",PERS,()=>PER,v=>PER=v);chips("fkind",KINDS,()=>KIND,v=>{KIND=v;G=null;T=null});
-  $("#freset").hidden=!(G||T);
-  const rows=base(),sel=rows.filter(i=>(!G||i.game===G)&&(!T||i.issue_type===T));
-  const games=count(rows,"game"),top=games[0];
-  const named=rows.filter(i=>i.game!=="Not named"&&i.game!=="No game");
-  const df=D.defects.filter(d=>(!OP||d.operator_key===OP));
-  $("#kpis").innerHTML=[[rows.length,KIND==="requests"?"setup requests":"reports"],[rows.reduce((a,i)=>a+Number(i.rounds||0),0),"rounds named in them"],[top&&rows.length?Math.round(top[1].n/rows.length*100)+"%":"0%",top?esc(top[0])+" share":"top game share"],[df.length,"confirmed Kerma faults"]].map(k=>'<div class="card stat"><div class="n">'+k[0]+'</div><div class="l">'+k[1]+"</div></div>").join("");
-  bars("bygame",T?rows.filter(i=>i.issue_type===T):rows,"game",G,v=>G=v);
-  bars("bytype",G?rows.filter(i=>i.game===G):rows,"issue_type",T,v=>T=v);
-  const wk=new Map();sel.forEach(i=>{const m=monday(i.reported_on);wk.set(m,(wk.get(m)||0)+1)});
-  const ks=[...wk.keys()].sort(),all=[];if(ks.length){let d=new Date(ks[0]+"T00:00:00Z");const end=new Date(ks[ks.length-1]+"T00:00:00Z");while(d<=end){all.push(d.toISOString().slice(0,10));d.setUTCDate(d.getUTCDate()+7)}}
-  const wm=Math.max(1,...wk.values());
-  $("#weeks").innerHTML=all.length?all.map(w=>{const n=wk.get(w)||0;return '<div title="Week of '+w+": "+n+' reports"><em>'+(n||"")+'</em><b style="height:'+(n/wm*100)+'%"></b><span>'+new Date(w+"T00:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"})+(w===monday(new Date().toISOString().slice(0,10))?" (so far)":"")+"</span></div>"}).join(""):'<div class="empty">Nothing in this view.</div>';
-  $("#defects").innerHTML=df.length?"<thead><tr><th>Game</th><th>What happened</th><th>Fixed</th></tr></thead><tbody>"+df.map(d=>'<tr><td><b>'+esc(d.game)+'</b><div class="small muted">'+esc(opLabel(d.operator_key||""))+" · found "+esc(d.found_on)+"</div></td><td>"+esc(d.summary)+(d.impact?'<div class="small muted">'+esc(d.impact)+"</div>":"")+"</td><td>"+(d.fixed_on?esc(d.fixed_on):'<span class="tag P2">Open</span>')+"</td></tr>").join("")+"</tbody>":'<tr><td class="small muted">None recorded.</td></tr>';
-  const tg=games.filter(g=>g[0]!=="Not named"&&g[0]!=="No game").slice(0,8).map(g=>g[0]),tt=count(rows,"issue_type").slice(0,6).map(t=>t[0]);
-  let mmax=1;const cell=(g,t)=>rows.filter(i=>i.game===g&&i.issue_type===t).length;tg.forEach(g=>tt.forEach(t=>mmax=Math.max(mmax,cell(g,t))));
-  $("#matrix").innerHTML=tg.length?"<thead><tr><th>Game</th>"+tt.map(t=>"<th>"+esc(t)+"</th>").join("")+"</tr></thead><tbody>"+tg.map(g=>"<tr><td><b>"+esc(g)+"</b></td>"+tt.map(t=>{const n=cell(g,t);return '<td class="c" title="'+esc(g)+", "+esc(t)+": "+n+'" style="background:'+(n?"rgba(227,127,42,"+(0.12+0.68*n/mmax).toFixed(2)+")":"transparent")+';color:'+(n/mmax>0.6?"#fff":"var(--ink)")+'">'+(n||"")+"</td>"}).join("")+"</tr>").join("")+"</tbody>":'<tr><td class="small muted">No named games in this view.</td></tr>';
+  chips();$("#freset").hidden=!(G||T);
+  const rows=problems(),sel=rows.filter(i=>(!G||i.game===G)&&(!T||i.issue_type===T));
+  const df=dfs(),top=count(rows,"game").find(x=>x[0]!=="Not named"&&x[0]!=="No game");
+  $("#printhead").textContent="Kerma Games · operator issues · "+(OP?opLabel(OP):"all operators")+" · "+periodText()+((G||T)?" · filtered: "+[G,T].filter(Boolean).join(", "):"")+" · exported "+new Date().toISOString().slice(0,10);
+  $("#summary").innerHTML=summary(rows).map(x=>"<li>"+x+"</li>").join("");
+  $("#kpis").innerHTML=[[rows.length,"reports"],[rows.reduce((a,i)=>a+Number(i.rounds||0),0),"player rounds named"],[top?pct(top[1].n,rows.length)+"%":"0%",top?"about "+esc(top[0]):"top game"],[df.length,"real Kerma faults"]].map(k=>'<div class="card stat"><div class="n">'+k[0]+'</div><div class="l">'+k[1]+"</div></div>").join("");
+  bars("bygame",T?rows.filter(i=>i.issue_type===T):rows,G,v=>G=v,GMORE?0:8);
+  bars("bytype",G?rows.filter(i=>i.game===G):rows,T,v=>T=v,0);
+  const wk=weeks(sel),wm=Math.max(1,...wk.map(w=>w[1])),thisw=monday(new Date().toISOString().slice(0,10));
+  $("#weeks").innerHTML=wk.length?wk.map(([w,n])=>'<div title="Week of '+w+": "+n+' reports"><em>'+(n||"")+'</em><b style="height:'+(n/wm*100)+'%"></b><span>'+new Date(w+"T00:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"})+(w===thisw?"*":"")+"</span></div>").join(""):'<div class="empty">Nothing in this period.</div>';
+  $("#defects").innerHTML=df.length?"<thead><tr><th>Game</th><th>What happened</th><th>Status</th></tr></thead><tbody>"+df.map(d=>'<tr><td><b>'+esc(d.game)+"</b></td><td>"+esc(d.summary)+(d.impact?'<div class="small muted">'+esc(d.impact)+"</div>":"")+"</td><td>"+(d.fixed_on?'<span class="tag AUTO">Fixed</span><div class="small muted" style="white-space:nowrap">'+nice(d.fixed_on)+"</div>":'<span class="tag P2">Open</span>')+"</td></tr>").join("")+"</tbody>":'<tr><td class="small muted">None recorded.</td></tr>';
   $("#lhead").textContent=(G||T)?"Reports: "+[G,T].filter(Boolean).join(" · ")+" ("+sel.length+")":"All reports ("+sel.length+")";
+  $("#edithint").textContent=EDIT?"Each row links to the original message or ticket. A wrong game or problem can be corrected here.":"Each row links to the original message or ticket.";
   const gopts=g=>[...new Set(["Not named","No game",...D.games,g])].map(x=>'<option'+(x===g?" selected":"")+">"+esc(x)+"</option>").join("");
   const topts=t=>D.types.map(x=>'<option'+(x===t?" selected":"")+">"+esc(x)+"</option>").join("");
-  $("#list").innerHTML="<thead><tr><th>Date</th><th>Operator</th><th>Game</th><th>Type</th><th>Rounds</th><th>Source</th></tr></thead><tbody>"+sel.slice(0,300).map(i=>"<tr><td class=\"small\">"+esc(i.reported_on)+"</td><td>"+esc(opLabel(i.operator_key))+"</td><td>"+(i.id&&EDIT?'<select aria-label="Game" data-id="'+i.id+'" data-f="game">'+gopts(i.game)+"</select>":esc(i.game))+"</td><td>"+(i.id&&EDIT?'<select aria-label="Type" data-id="'+i.id+'" data-f="issue_type">'+topts(i.issue_type)+"</select>":esc(i.issue_type))+"</td><td>"+(i.rounds||"")+"</td><td>"+(i.source_url?'<a href="'+esc(i.source_url)+'" target="_blank" rel="noopener">'+esc(SRC[i.source]||i.source)+"</a>":esc(SRC[i.source]||i.source))+"</td></tr>").join("")+"</tbody>"+(sel.length>300?'<caption class="small muted">Showing the newest 300 of '+sel.length+".</caption>":"");
+  const show=LMORE||PRINT?sel:sel.slice(0,25);
+  $("#list").innerHTML="<thead><tr><th>Date</th><th>Operator</th><th>Game</th><th>Problem</th><th>Rounds</th><th>Source</th></tr></thead><tbody>"+show.map(i=>'<tr><td class="small">'+esc(i.reported_on)+"</td><td>"+esc(opLabel(i.operator_key))+"</td><td>"+(i.id&&EDIT&&!PRINT?'<select aria-label="Game" data-id="'+i.id+'" data-f="game">'+gopts(i.game)+"</select>":esc(i.game))+"</td><td>"+(i.id&&EDIT&&!PRINT?'<select aria-label="Problem" data-id="'+i.id+'" data-f="issue_type">'+topts(i.issue_type)+"</select>":esc(i.issue_type))+"</td><td>"+(i.rounds||"")+"</td><td>"+(i.source_url?'<a href="'+esc(i.source_url)+'" target="_blank" rel="noopener">'+esc(SRC[i.source]||i.source)+"</a>":esc(SRC[i.source]||i.source))+"</td></tr>").join("")+"</tbody>";
+  $("#listmore").hidden=sel.length<=show.length;$("#listmore").textContent="Show all "+sel.length+" reports";
   $("#list").querySelectorAll("select").forEach(s=>s.onchange=async()=>{const i=D.issues.find(x=>x.id===Number(s.dataset.id));const p={action:"issue_save",id:i.id,game:i.game,issue_type:i.issue_type};p[s.dataset.f]=s.value;const r=await KS.staffApi(p);if(r.error){KS.toast(r.error);s.value=i[s.dataset.f];return;}i[s.dataset.f]=s.value;KS.toast("Saved");draw();});
 }
+$("#listmore").onclick=()=>{LMORE=true;draw()};
 $("#freset").onclick=()=>{G=null;T=null;draw()};
 $("#fop").onchange=e=>{OP=e.target.value;G=null;T=null;draw()};
-if(!EDIT)$("#edithint").textContent="Each row links to the original message or ticket.";
+
+// downloads
+const fname=ext=>("Kerma operator issues "+(OP?opLabel(OP)+" ":"")+(PER==="all"?"all time":PER+" days")+" "+new Date().toISOString().slice(0,10)).replace(/[^A-Za-z0-9 ._-]/g,"")+"."+ext;
+$("#pdf").onclick=()=>{PRINT=true;draw();const t=document.title;document.title=fname("pdf").slice(0,-4);setTimeout(()=>{window.print();document.title=t;PRINT=false;draw()},50)};
+function loadXlsx(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+$("#xls").onclick=async()=>{
+  const b=$("#xls");b.disabled=true;b.textContent="Preparing…";
+  try{await loadXlsx()}catch(e){KS.toast("Excel could not be loaded. Try again.");b.disabled=false;b.textContent="Download Excel";return}
+  const rows=problems(),wb=XLSX.utils.book_new();
+  const sheet=(name,aoa,w)=>{const ws=XLSX.utils.aoa_to_sheet(aoa);ws["!cols"]=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,name);return ws};
+  const strip=s=>String(s).replace(/<[^>]+>/g,"").replace(/&amp;/g,"&").replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">");
+  sheet("Summary",[["Kerma Games · operator issues"],[],["Operator",OP?opLabel(OP):"All operators"],["Period",periodText()],["Exported",new Date().toISOString().slice(0,10)],[],["In short"],...summary(rows).map(x=>[strip(x)])],[110]);
+  const pctSheet=(name,key,w)=>{const ws=sheet(name,[[key==="game"?"Game":"Problem","Reports","Share","Player rounds"],...count(rows,key).map(([k,v])=>[k,v.n,rows.length?v.n/rows.length:0,v.r])],[w,10,10,14]);Object.keys(ws).filter(c=>/^C[0-9]+$/.test(c)&&c!=="C1").forEach(c=>{ws[c].z="0%"})};
+  pctSheet("By game","game",28);pctSheet("By problem","issue_type",36);
+  const tg=count(rows,"game").map(x=>x[0]),tt=count(rows,"issue_type").map(x=>x[0]);
+  sheet("Game x problem",[["Game",...tt,"Total"],...tg.map(g=>{const r=tt.map(t=>rows.filter(i=>i.game===g&&i.issue_type===t).length);return [g,...r.map(n=>n||""),r.reduce((a,b)=>a+b,0)]})],[28,...tt.map(()=>18),8]);
+  sheet("Per week",[["Week starting","Reports"],...weeks(rows)],[16,10]);
+  sheet("Real faults",[["Game","Found","Fixed","What happened","Impact"],...dfs().map(d=>[d.game,d.found_on||"",d.fixed_on||"Open",d.summary,d.impact||""])],[22,12,12,80,50]);
+  sheet("All reports",[["Date","Operator","Game","Problem","Rounds","Source","Link"],...[...rows,...requests()].sort((a,b)=>b.reported_on.localeCompare(a.reported_on)).map(i=>[i.reported_on,opLabel(i.operator_key),i.game,i.issue_type,Number(i.rounds||0),SRC[i.source]||i.source,i.source_url||""])],[12,16,26,32,8,14,60]);
+  XLSX.writeFile(wb,fname("xlsx"));
+  b.disabled=false;b.textContent="Download Excel";
+};
+
 async function load(){
   const d=await KS.staffApi({action:"issues"});
-  if(d.error){$("#kpis").innerHTML='<div class="alert">'+esc(d.error)+"</div>";return;}
+  if(d.error){$("#summary").innerHTML='<li class="alert">'+esc(d.error)+"</li>";return;}
   D=d;$("#fop").innerHTML='<option value="">All operators</option>'+D.operators.map(o=>'<option value="'+esc(o.key)+'">'+esc(o.label)+"</option>").join("");
   draw();
 }
