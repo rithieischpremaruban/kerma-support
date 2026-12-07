@@ -26,7 +26,25 @@ window.KS = window.KS || {};
   KS.status = (s) => '<span class="st ' + KS.esc(s) + '">' + KS.esc(String(s).replace("_", " ")) + "</span>";
   KS.txTable = (tx) => !tx || !tx.length ? "" : '<table><thead><tr><th>Step</th><th>Amount</th><th>Status</th><th>Wallet answer</th></tr></thead><tbody>' + tx.map((t) => '<tr><td>' + (t.type === "withdraw" ? "Bet" : "Win credit") + '</td><td>' + KS.num(t.amount) + " " + KS.esc(t.currency) + '</td><td class="' + (t.status === "finished" ? "ok" : "bad") + '">' + KS.esc(t.status) + "</td><td>" + KS.esc(t.answer || "ok") + "</td></tr>").join("") + "</tbody></table>";
 
+  // Press feedback: the button the person just used shows a spinner while the server works (as in the client area)
+  let lastBtn = null, lastAt = 0;
+  const pick = (b) => { lastBtn = b; lastAt = Date.now(); };
+  document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest(".btn"); if (b) pick(b); }, true);
+  document.addEventListener("submit", (e) => { const b = e.submitter || (e.target.querySelector && e.target.querySelector(".btn")); if (b) pick(b); }, true);
+  KS.busy = (b, on) => {
+    if (!b) return;
+    if (on) { b._wasDis = b.disabled; b.disabled = true; b.setAttribute("aria-busy", "true"); clearTimeout(b._bt); b._bt = setTimeout(() => b.classList.add("busy"), 120); }
+    else { clearTimeout(b._bt); b.classList.remove("busy"); b.removeAttribute("aria-busy"); b.disabled = !!b._wasDis; }
+  };
+  // Data arriving for the first time rises in instead of popping
+  KS.reveal = () => { const m = document.querySelector("main"); if (!m || KS._revealed) return; KS._revealed = true; m.classList.add("ks-reveal"); setTimeout(() => m.classList.remove("ks-reveal"), 900); };
   KS.api = async function (payload, headers) {
+    const b = lastBtn && Date.now() - lastAt < 600 && document.contains(lastBtn) ? lastBtn : null;
+    lastBtn = null;
+    if (b) KS.busy(b, true);
+    try { return await call(payload, headers); } finally { if (b) KS.busy(b, false); }
+  };
+  async function call(payload, headers) {
     try {
       const r = await fetch(KS.API_URL, { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, headers || {}), body: JSON.stringify(payload) });
       const d = await r.json().catch(() => ({}));
@@ -36,7 +54,7 @@ window.KS = window.KS || {};
     } catch (e) {
       return { error: "Can't reach the support service. Check your connection and try again.", _status: 0 };
     }
-  };
+  }
 
   let toastT;
   KS.toast = (msg) => {
@@ -48,7 +66,7 @@ window.KS = window.KS || {};
 
   // ---------- Kerma team sign in (one time code by email) ----------
   try { const s = JSON.parse(localStorage.getItem("ks_staff") || "null"); if (s && s.exp > Date.now()) KS.staff = s; } catch (e) {}
-  KS.staffApi = (payload) => KS.api(payload, KS.staff ? { Authorization: "Bearer " + KS.staff.token } : {}).then((d) => { if (d._status === 401 && /team sign in/i.test(d.error || "")) { KS.signOut(); } return d; });
+  KS.staffApi = (payload) => KS.api(payload, KS.staff ? { Authorization: "Bearer " + KS.staff.token } : {}).then((d) => { if (d._status === 401 && /team sign in/i.test(d.error || "")) { KS.signOut(); } KS.reveal(); return d; });
   KS.signOut = () => { try { localStorage.removeItem("ks_staff"); localStorage.removeItem("ks_session"); } catch (e) {} location.reload(); };
   KS.gate = function (ready) {
     const main = document.querySelector("main");
@@ -62,7 +80,7 @@ window.KS = window.KS || {};
       '<div id="ks-m" class="hint" role="status">Kerma team only. We email you a one time code.</div><div id="ks-x" class="alert" role="alert" hidden></div>' +
       '<p class="hint"><button class="btn ghost" id="ks-back" type="button" hidden>Use another email</button></p><p class="hint">You stay signed in for 12 hours.</p></div>';
     main.after(box);
-    const e = $("#ks-e"), c = $("#ks-c"), err = (m) => { $("#ks-x").textContent = m; $("#ks-x").hidden = !m; };
+    const e = $("#ks-e"), c = $("#ks-c"), err = (m) => { $("#ks-x").textContent = m; $("#ks-x").hidden = !m; if (m) { const f = $("#ks-b").hidden ? $("#ks-a") : $("#ks-b"); f.classList.remove("wrong"); void f.offsetWidth; f.classList.add("wrong"); } };
     e.focus();
     $("#ks-a").onsubmit = async (ev) => {
       ev.preventDefault(); err("");

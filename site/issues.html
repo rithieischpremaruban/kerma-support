@@ -12,6 +12,8 @@
 .sum li{margin:7px 0;font-size:15.5px;line-height:1.5}
 .sum li b{font-weight:650}
 .hb{display:grid;grid-template-columns:minmax(120px,200px) 1fr 76px;gap:12px;align-items:center;padding:7px 8px;margin:0 -8px;border-radius:10px;cursor:pointer}
+.hb{transition:background-color .2s var(--ease),transform .4s var(--spring)}
+.hb:active{transform:scale(.99);transition-duration:.1s}
 .hb:hover,.hb.on{background:var(--soft)}
 .hb .tr{height:10px;border-radius:99px;background:var(--soft);overflow:hidden}
 .hb .tr i{display:block;height:100%;border-radius:4px;background:var(--acc)}
@@ -54,21 +56,21 @@ main .grid.g2{align-items:start}
       <div class="chips" id="fper"></div>
       <button class="btn sm ghost" id="freset" hidden>Show all games and problems</button>
     </div>
-    <div class="dl"><button class="btn sm" id="xls" type="button">Download Excel</button><button class="btn sm dark" id="pdf" type="button">Download PDF</button></div>
+    <div class="dl"><button class="btn sm line" id="xls" type="button">Download Excel</button><button class="btn sm dark" id="pdf" type="button">Download PDF</button></div>
   </div>
 
-  <section class="sum" aria-labelledby="sumh"><h2 id="sumh">In short</h2><ol id="summary"><li class="muted">Loading…</li></ol></section>
+  <section class="sum" aria-labelledby="sumh"><h2 id="sumh">In short</h2><ol id="summary" aria-busy="true"><li style="list-style:none"><span class="sk w80"></span><span class="sk w60"></span><span class="sk w80"></span><span class="sk w45"></span></li></ol></section>
 
-  <div class="grid g4" id="kpis"></div>
+  <div class="grid g4" id="kpis"><div class="card stat"><span class="sk h28"></span><span class="sk w60" style="margin-top:12px"></span></div><div class="card stat"><span class="sk h28"></span><span class="sk w60" style="margin-top:12px"></span></div><div class="card stat"><span class="sk h28"></span><span class="sk w60" style="margin-top:12px"></span></div><div class="card stat"><span class="sk h28"></span><span class="sk w60" style="margin-top:12px"></span></div></div>
 
   <div class="grid g2" style="margin-top:16px">
-    <div class="card"><h2>Which games</h2><p class="small" style="margin-bottom:10px">Reports per game. Click a game to see only its reports.</p><div id="bygame"></div></div>
-    <div class="card"><h2>What went wrong</h2><p class="small" style="margin-bottom:10px">Reports per kind of problem. Click to filter.</p><div id="bytype"></div></div>
-    <div class="card"><h2>Reports per week</h2><p class="small">Weeks start on Monday. * means the week is still running.</p><div class="wk" id="weeks"></div></div>
-    <div class="card"><h2>Real faults on Kerma's side</h2><p class="small" style="margin-bottom:6px">Bugs that were confirmed and fixed or are being fixed.</p><table class="fx" id="defects"></table></div>
+    <div class="card"><h2>Which games</h2><p class="small" style="margin-bottom:10px">Reports per game. Click a game to see only its reports.</p><div id="bygame"><div class="skl" aria-busy="true"><span class="sk w80" style="height:14px"></span><span class="sk w60" style="height:14px"></span><span class="sk w45" style="height:14px"></span><span class="sk w30" style="height:14px"></span><span class="sk w30" style="height:14px"></span></div></div></div>
+    <div class="card"><h2>What went wrong</h2><p class="small" style="margin-bottom:10px">Reports per kind of problem. Click to filter.</p><div id="bytype"><div class="skl" aria-busy="true"><span class="sk w80" style="height:14px"></span><span class="sk w60" style="height:14px"></span><span class="sk w45" style="height:14px"></span><span class="sk w30" style="height:14px"></span><span class="sk w30" style="height:14px"></span></div></div></div>
+    <div class="card"><h2>Reports per week</h2><p class="small">Weeks start on Monday. * means the week is still running.</p><div class="wk" id="weeks"><span class="sk h120" style="width:100%"></span></div></div>
+    <div class="card"><h2>Real faults on Kerma's side</h2><p class="small" style="margin-bottom:6px">Bugs that were confirmed and fixed or are being fixed.</p><table class="fx" id="defects"><tr><td><span class="sk w80"></span><span class="sk w60"></span><span class="sk w80"></span></td></tr></table></div>
   </div>
 
-  <div class="card listcard" style="margin-top:16px;overflow:auto"><h2 id="lhead">All reports</h2><p class="small" style="margin-bottom:6px" id="edithint">Each row links to the original message or ticket.</p><table class="lst" id="list"></table><button class="more noprint" id="listmore" hidden></button></div>
+  <div class="card listcard" style="margin-top:16px;overflow:auto"><h2 id="lhead">All reports</h2><p class="small" style="margin-bottom:6px" id="edithint">Each row links to the original message or ticket.</p><table class="lst" id="list"><tr><td><span class="sk h40"></span><span class="sk h40"></span><span class="sk h40"></span><span class="sk h40"></span></td></tr></table><button class="more noprint" id="listmore" hidden></button></div>
 </main>
 <script src="/assets/app.js"></script>
 <script>
@@ -142,8 +144,8 @@ const fname=ext=>("Kerma operator issues "+(OP?opLabel(OP)+" ":"")+(PER==="all"?
 $("#pdf").onclick=()=>{PRINT=true;draw();const t=document.title;document.title=fname("pdf").slice(0,-4);setTimeout(()=>{window.print();document.title=t;PRINT=false;draw()},50)};
 function loadXlsx(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 $("#xls").onclick=async()=>{
-  const b=$("#xls");b.disabled=true;b.textContent="Preparing…";
-  try{await loadXlsx()}catch(e){KS.toast("Excel could not be loaded. Try again.");b.disabled=false;b.textContent="Download Excel";return}
+  const b=$("#xls");KS.busy(b,true);
+  try{await loadXlsx()}catch(e){KS.toast("Excel could not be loaded. Try again.");KS.busy(b,false);return}
   const rows=problems(),wb=XLSX.utils.book_new();
   const sheet=(name,aoa,w)=>{const ws=XLSX.utils.aoa_to_sheet(aoa);ws["!cols"]=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,name);return ws};
   const strip=s=>String(s).replace(/<[^>]+>/g,"").replace(/&amp;/g,"&").replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">");
@@ -156,7 +158,7 @@ $("#xls").onclick=async()=>{
   sheet("Real faults",[["Game","Found","Fixed","What happened","Impact"],...dfs().map(d=>[d.game,d.found_on||"",d.fixed_on||"Open",d.summary,d.impact||""])],[22,12,12,80,50]);
   sheet("All reports",[["Date","Operator","Game","Problem","Rounds","Source","Link"],...[...rows,...requests()].sort((a,b)=>b.reported_on.localeCompare(a.reported_on)).map(i=>[i.reported_on,opLabel(i.operator_key),i.game,i.issue_type,Number(i.rounds||0),SRC[i.source]||i.source,i.source_url||""])],[12,16,26,32,8,14,60]);
   XLSX.writeFile(wb,fname("xlsx"));
-  b.disabled=false;b.textContent="Download Excel";
+  KS.busy(b,false);KS.toast("Excel downloaded");
 };
 
 async function load(){

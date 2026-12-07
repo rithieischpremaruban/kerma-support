@@ -7,13 +7,13 @@
     <div><span class="eyebrow">Support console · Kerma only</span><h1>Tickets</h1><p>Everything operators asked, what the assistant decided, and what still needs a person.</p></div>
     <div style="display:flex;gap:8px;align-items:center"><button class="btn sm line" id="reload">Refresh</button></div>
   </div>
-  <div class="grid g4" id="stats" style="margin-bottom:22px"></div>
+  <div class="grid g4" id="stats" style="margin-bottom:22px"><div class="card stat"><span class="sk h28"></span><span class="sk w60" style="margin-top:12px"></span></div><div class="card stat"><span class="sk h28"></span><span class="sk w60" style="margin-top:12px"></span></div><div class="card stat"><span class="sk h28"></span><span class="sk w60" style="margin-top:12px"></span></div><div class="card stat"><span class="sk h28"></span><span class="sk w60" style="margin-top:12px"></span></div></div>
   <div class="card" style="padding:14px">
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:4px 4px 12px">
       <div class="chips" id="filters"></div>
       <div class="field" style="width:min(280px,100%);padding:2px 6px 2px 12px"><label class="sr" for="q">Search</label><input id="q" placeholder="Search ticket, round, operator"></div>
     </div>
-    <div class="list" id="list"><div class="empty">Loading…</div></div>
+    <div class="list" id="list"><div class="skl" aria-busy="true" aria-label="Loading"><span class="sk h40"></span><span class="sk h40"></span><span class="sk h40"></span><span class="sk h40"></span><span class="sk h40"></span><span class="sk h40"></span></div></div>
   </div>
   <div id="blocked" style="margin-top:16px"></div>
 </main>
