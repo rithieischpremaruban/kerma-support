@@ -93,7 +93,8 @@ async function answer(t: Record<string, unknown>, text: string, by: string) {
   const id = Number(t.id);
   await db.from("support_tickets").update({ reply: text.slice(0, 4000), draft: null, updated_at: now, ...(t.first_response_at ? {} : { first_response_at: now }) }).eq("id", id);
   await db.from("support_ticket_events").insert({ ticket_id: id, actor: by, event: "reply", detail: { text: text.slice(0, 4000), via: "slack" } });
-  if (t.question) {
+  // Only general questions become knowledge; incidents, rounds and changes are one off answers
+  if (t.question && ["question", "faq_draft"].includes(String(t.kind))) {
     await db.from("support_kb").upsert({ slug: `learned-${id}`, title: String(t.question).slice(0, 160), body: `Operator question: ${t.question}\nAnswer approved by ${by}: ${text.slice(0, 4000)}`, audience: "operator", tags: ["learned"], source_url: `${SITE}/console?t=${t.ref}`, active: true, updated_at: now }, { onConflict: "slug" });
   }
 }

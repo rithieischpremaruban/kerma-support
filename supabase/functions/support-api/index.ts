@@ -259,7 +259,14 @@ async function burst(r: Round) {
   return count ?? 0;
 }
 type Verdict = { kind: string; priority: string; label: string; close: boolean; reply: string; internal?: string; owed?: number; currency?: string; incident?: string };
+const REPLAY = "https://prod-us.teq-platform.kerma.games/game/replay?roundId=";
+// Every round answer carries the replay link: operators ask for it in almost every round check
 async function classify(r: Round): Promise<Verdict> {
+  const v = await verdict(r);
+  if (r.status !== "started") v.reply += `\nReplay: ${REPLAY}${r.round_id}`;
+  return v;
+}
+async function verdict(r: Round): Promise<Verdict> {
   const short = r.round_id.slice(0, 8);
   const bets = r.tx.filter((t) => t.type === "withdraw" && t.status === "finished").reduce((a, t) => a + Number(t.amount), 0);
   const cur = r.tx[0]?.currency ?? "";
@@ -268,6 +275,8 @@ async function classify(r: Round): Promise<Verdict> {
   if (r.status === "unpaid") {
     const win = Number(dep?.amount ?? 0), why = dep?.answer ?? "";
     const late = r.completed_at_bo && r.created_at_bo && new Date(r.completed_at_bo).getTime() - new Date(r.created_at_bo).getTime() > 82000000;
+    // Closed by the 24 hour auto close at 0: never assume a loss. A round with no play returns the stake (Kerma CTO, Dec 2026)
+    if (win === 0 && late) return { kind: "auto_closed", priority: "P3", label: "Closed at 0 by the 24 hour auto close", close: false, internal: "Closed automatically after 24 hours with win 0. Check the round log: if no step or spin was played (crash and step games), the stake is returned; an open bonus should have been completed on the idle close with its win.", reply: `Round ${short} on ${gameName(r.game)} was closed automatically after 24 hours with a win of 0 (bet ${num(bets)} ${cur}). A Kerma engineer checks what was played in the round before it closed and answers here.` };
     if (win === 0) return { kind: "loss", priority: "AUTO", label: "Loss, nothing owed", close: true, internal: "Status unpaid only because the zero close was refused. Nothing to credit.", reply: `Round ${short} on ${gameName(r.game)} was a losing round: bet ${num(bets)} ${cur}, win 0. Kerma sent the round close to your wallet at ${utc(r.completed_at_bo)} and it was refused (${why}). No money is owed to the player. The full round history is in the ticket; I'm closing this conversation.` };
     const x = bets ? win / bets : 0, big = x >= 1000, b = await burst(r);
     const inc = b >= 5 ? `${r.wallet}/${r.operator}/${new Date(r.completed_at_bo ?? 0).toISOString().slice(0, 13)}` : undefined;
@@ -738,7 +747,7 @@ Deno.serve(async (req) => {
         if (typeof body.reply === "string" && body.reply.trim()) {
           patch.reply = body.reply.trim().slice(0, 4000); patch.draft = null;
           events.push({ ticket_id: id, actor: by, event: "reply", detail: { text: patch.reply } });
-          if (t.question && body.learn !== false) {
+          if (t.question && body.learn !== false && ["question", "faq_draft"].includes(String(t.kind))) {
             await db.from("support_kb").upsert({ slug: `learned-${t.id}`, title: String(t.question).slice(0, 160), body: `Operator question: ${t.question}\nAnswer approved by ${by}: ${patch.reply}`, audience: "operator", tags: ["learned"], source_url: `${SITE}/console?t=${t.ref}`, active: true, updated_at: new Date().toISOString() }, { onConflict: "slug" });
             events.push({ ticket_id: id, actor: by, event: "note", detail: { text: "Saved to the knowledge base" } });
           }
