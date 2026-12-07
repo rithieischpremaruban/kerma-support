@@ -39,12 +39,12 @@ main .grid.g2{align-items:start}
     <div class="card"><h2>Confirmed faults on Kerma's side</h2><p class="small" style="margin-bottom:6px">Everything else in this view was explained by the game rules or was a request.</p><table id="defects"></table></div>
   </div>
   <div class="card" style="margin-top:16px;overflow:auto"><h2>Game by type</h2><p class="small" style="margin-bottom:6px">Top games against the most common types. Darker means more reports.</p><table class="mx" id="matrix"></table></div>
-  <div class="card" style="margin-top:16px;overflow:auto"><h2 id="lhead">All reports</h2><p class="small" style="margin-bottom:6px">A wrong game or type can be corrected here; the charts follow.</p><table class="lst" id="list"></table></div>
+  <div class="card" style="margin-top:16px;overflow:auto"><h2 id="lhead">All reports</h2><p class="small" style="margin-bottom:6px"><span id="edithint">A wrong game or type can be corrected here; the charts follow.</span></p><table class="lst" id="list"></table></div>
 </main>
 <script src="/assets/app.js"></script>
 <script>
 KS.shell("/issues");
-const $=KS.$,esc=KS.esc;
+const $=KS.$,esc=KS.esc,EDIT=!(KS.staff&&KS.staff.role==="viewer");
 const REQ=["Brand setup","RTP or exposure setting","Game catalogue or game IDs"];
 const SRC={"slack-history":"Slack","slack-live":"Slack","portal":"Support Center"};
 let D={issues:[],defects:[],operators:[],types:[],games:[]},OP="",PER="60",KIND="problems",G=null,T=null;
@@ -83,11 +83,12 @@ function draw(){
   $("#lhead").textContent=(G||T)?"Reports: "+[G,T].filter(Boolean).join(" · ")+" ("+sel.length+")":"All reports ("+sel.length+")";
   const gopts=g=>[...new Set(["Not named","No game",...D.games,g])].map(x=>'<option'+(x===g?" selected":"")+">"+esc(x)+"</option>").join("");
   const topts=t=>D.types.map(x=>'<option'+(x===t?" selected":"")+">"+esc(x)+"</option>").join("");
-  $("#list").innerHTML="<thead><tr><th>Date</th><th>Operator</th><th>Game</th><th>Type</th><th>Rounds</th><th>Source</th></tr></thead><tbody>"+sel.slice(0,300).map(i=>"<tr><td class=\"small\">"+esc(i.reported_on)+"</td><td>"+esc(opLabel(i.operator_key))+"</td><td>"+(i.id?'<select aria-label="Game" data-id="'+i.id+'" data-f="game">'+gopts(i.game)+"</select>":esc(i.game))+"</td><td>"+(i.id?'<select aria-label="Type" data-id="'+i.id+'" data-f="issue_type">'+topts(i.issue_type)+"</select>":esc(i.issue_type))+"</td><td>"+(i.rounds||"")+"</td><td>"+(i.source_url?'<a href="'+esc(i.source_url)+'" target="_blank" rel="noopener">'+esc(SRC[i.source]||i.source)+"</a>":esc(SRC[i.source]||i.source))+"</td></tr>").join("")+"</tbody>"+(sel.length>300?'<caption class="small muted">Showing the newest 300 of '+sel.length+".</caption>":"");
+  $("#list").innerHTML="<thead><tr><th>Date</th><th>Operator</th><th>Game</th><th>Type</th><th>Rounds</th><th>Source</th></tr></thead><tbody>"+sel.slice(0,300).map(i=>"<tr><td class=\"small\">"+esc(i.reported_on)+"</td><td>"+esc(opLabel(i.operator_key))+"</td><td>"+(i.id&&EDIT?'<select aria-label="Game" data-id="'+i.id+'" data-f="game">'+gopts(i.game)+"</select>":esc(i.game))+"</td><td>"+(i.id&&EDIT?'<select aria-label="Type" data-id="'+i.id+'" data-f="issue_type">'+topts(i.issue_type)+"</select>":esc(i.issue_type))+"</td><td>"+(i.rounds||"")+"</td><td>"+(i.source_url?'<a href="'+esc(i.source_url)+'" target="_blank" rel="noopener">'+esc(SRC[i.source]||i.source)+"</a>":esc(SRC[i.source]||i.source))+"</td></tr>").join("")+"</tbody>"+(sel.length>300?'<caption class="small muted">Showing the newest 300 of '+sel.length+".</caption>":"");
   $("#list").querySelectorAll("select").forEach(s=>s.onchange=async()=>{const i=D.issues.find(x=>x.id===Number(s.dataset.id));const p={action:"issue_save",id:i.id,game:i.game,issue_type:i.issue_type};p[s.dataset.f]=s.value;const r=await KS.staffApi(p);if(r.error){KS.toast(r.error);s.value=i[s.dataset.f];return;}i[s.dataset.f]=s.value;KS.toast("Saved");draw();});
 }
 $("#freset").onclick=()=>{G=null;T=null;draw()};
 $("#fop").onchange=e=>{OP=e.target.value;G=null;T=null;draw()};
+if(!EDIT)$("#edithint").textContent="Each row links to the original message or ticket.";
 async function load(){
   const d=await KS.staffApi({action:"issues"});
   if(d.error){$("#kpis").innerHTML='<div class="alert">'+esc(d.error)+"</div>";return;}

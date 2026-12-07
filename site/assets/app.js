@@ -81,6 +81,7 @@ window.KS = window.KS || {};
       if (d.error) { err(d.error); c.select(); return; }
       KS.staff = { token: d.token, name: d.staff.name, email: d.staff.email, role: d.staff.role, exp: Date.now() + 12 * 3600e3 };
       try { localStorage.setItem("ks_staff", JSON.stringify(KS.staff)); } catch (x) {}
+      if (KS.staff.role === "viewer") { location.reload(); return; } // redraws the menu with Issues and Insights only
       box.remove(); main.hidden = false; KS.paintUser(); ready();
     };
     $("#ks-back").onclick = () => { $("#ks-b").hidden = true; $("#ks-a").hidden = false; $("#ks-back").hidden = true; c.value = ""; err(""); $("#ks-m").textContent = "Kerma team only. We email you a one time code."; e.focus(); };
@@ -104,7 +105,12 @@ window.KS = window.KS || {};
   };
 
   KS.shell = function (active) {
-    const links = [["/", "Overview"], ["/console", "Tickets"], ["/knowledge", "Knowledge"], ["/operators", "Operators"], ["/insights", "Insights"], ["/issues", "Issues"], ["/portal", "Support Center ↗"]];
+    let links = [["/", "Overview"], ["/console", "Tickets"], ["/knowledge", "Knowledge"], ["/operators", "Operators"], ["/insights", "Insights"], ["/issues", "Issues"], ["/portal", "Support Center ↗"]];
+    // Viewers see Issues and Insights only (the server refuses everything else too)
+    if (KS.staff && KS.staff.role === "viewer") {
+      links = links.filter((l) => l[0] === "/issues" || l[0] === "/insights");
+      if (active !== "/issues" && active !== "/insights") { location.replace("/issues"); return; }
+    }
     const a = (h, t) => '<a href="' + h + '"' + (h === "/portal" ? ' target="_blank" rel="noopener"' : "") + (h === active ? ' aria-current="page"' : "") + ">" + t + "</a>";
     const nav = document.createElement("header");
     nav.className = "nav";

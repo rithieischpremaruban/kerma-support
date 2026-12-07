@@ -487,6 +487,11 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { body = {}; }
   try {
     const a = body.action;
+    // Viewers (for example management) see Issues and Insights only: every other staff action is refused on the server
+    if (req.headers.get("authorization") && !["issues", "staff_code", "staff_verify"].includes(String(a))) {
+      const who = await staff(req);
+      if (who?.role === "viewer") return json({ error: "Your access shows Issues and Insights only." }, 403);
+    }
     if (a === "sla_tick") {
       const k = await setting("cron_key");
       if (!k || req.headers.get("x-cron-key") !== k) return json({ error: "Not allowed." }, 401);
