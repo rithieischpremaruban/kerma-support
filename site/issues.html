@@ -167,6 +167,7 @@ async function load(){
   D=d;$("#fop").innerHTML='<option value="">All operators</option>'+D.operators.map(o=>'<option value="'+esc(o.key)+'">'+esc(o.label)+"</option>").join("");
   draw();
 }
+chips();$("#fop").innerHTML='<option value="">All operators</option>';
 KS.gate(load);
 </script>
 </body></html>
