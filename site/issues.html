@@ -33,6 +33,8 @@ main .grid.g2{align-items:start}
 .rt td.num{text-align:right;white-space:nowrap}
 .rt .rb{display:inline-block;height:8px;border-radius:4px;background:var(--acc);vertical-align:middle;margin-right:8px}
 .rt tr.hi td{font-weight:600}
+.rt tr.few td{color:var(--ink3)}
+.rt tr.few .rb{background:var(--line2)}
 .printhead{display:none}
 @media print{
   @page{size:A4;margin:14mm}
@@ -125,7 +127,7 @@ function summary(rows){
   out.push("<b>"+rows.length+" reports</b> in "+periodText()+(OP?" from "+esc(opLabel(OP)):"")+", naming "+rows.reduce((a,i)=>a+Number(i.rounds||0),0)+" player rounds.");
   if(g[0])out.push("<b>"+esc(g[0][0])+"</b> is the most reported game: "+g[0][1].n+" reports, "+pct(g[0][1].n,rows.length)+"% of all."+(g[1]?" Next: "+esc(g[1][0])+" ("+g[1][1].n+")"+(g[2]?" and "+esc(g[2][0])+" ("+g[2][1].n+")":"")+".":""));
   const rt=rates(rows);
-  if(rt.length>1){const tot=rt.reduce((a,r)=>a+r.reports,0)/rt.reduce((a,r)=>a+r.players,0)*1000,hi=rt[0];out.push("Compared with how many players each game had, <b>"+esc(hi.game)+"</b> stands out: "+f1(hi.per1k)+" reports per 1,000 players, against "+f1(tot)+" across all reported games.")}
+  if(rt.length>1){const tot=rt.reduce((a,r)=>a+r.reports,0)/rt.reduce((a,r)=>a+r.players,0)*1000,hi=rt.find(r=>r.reports>=3);if(hi)out.push("Compared with how many players each game had, <b>"+esc(hi.game)+"</b> stands out: "+f1(hi.per1k)+" reports per 1,000 players, against "+f1(tot)+" across all reported games. Games with fewer than 3 reports are left out of this comparison.")}
   if(t[0])out.push("Most common problem: <b>"+esc(t[0][0].toLowerCase())+"</b> ("+t[0][1].n+")"+(t[1]?", then "+esc(t[1][0].toLowerCase())+" ("+t[1][1].n+")":"")+".");
   out.push("<b>"+pct(expl,rows.length)+"% were explained by the game rules</b> (payout disputes, open rounds, rule questions, replays). <b>"+df.length+" real fault"+(df.length===1?"":"s")+"</b> on Kerma's side"+(open.length?", "+open.length+" still open ("+open.map(d=>esc(d.game)).join(", ")+")":df.length?", all fixed":"")+".");
   if(req)out.push("Not counted above: "+req+" setup request"+(req===1?"":"s")+" (new brands, RTP or exposure settings, game catalogue).");
@@ -144,8 +146,8 @@ function draw(){
   $("#ratecard").hidden=!rt.length;
   if(rt.length){
     const until=(VOL[0]&&VOL[0].data_until||"").slice(0,10);
-    $("#ratenote").textContent="Alea players and rounds in the last "+volDays()+" days"+(PER==="all"?" (play data covers 90 days)":"")+", from Kerma's game data up to "+until+". One craps session is one round, so reports per player is the fair comparison."+(T?" Filtered to: "+T+".":"");
-    $("#rates").innerHTML="<thead><tr><th>Game</th><th style='text-align:right'>Reports</th><th style='text-align:right'>Players</th><th>Reports per 1,000 players</th><th style='text-align:right'>Rounds played</th></tr></thead><tbody>"+rt.map(r=>'<tr'+(G===r.game?' class="hi"':'')+' title="'+esc(r.game)+": "+r.reports+" reports from "+r.players.toLocaleString("en-US")+' players"><td>'+esc(r.game)+'</td><td class="num">'+r.reports+'</td><td class="num">'+r.players.toLocaleString("en-US")+'</td><td><span class="rb" style="width:'+Math.max(2,r.per1k/rmx*160)+'px"></span>'+f1(r.per1k)+'</td><td class="num">'+r.rounds.toLocaleString("en-US")+"</td></tr>").join("")+"</tbody>";
+    $("#ratenote").textContent="Alea players and rounds in the last "+volDays()+" days"+(PER==="all"?" (play data covers 90 days)":"")+", from Kerma's game data up to "+until+". One craps session is one round, so reports per player is the fair comparison. Grey rows have fewer than 3 reports: too few to compare."+(T?" Filtered to: "+T+".":"");
+    $("#rates").innerHTML="<thead><tr><th>Game</th><th style='text-align:right'>Reports</th><th style='text-align:right'>Players</th><th>Reports per 1,000 players</th><th style='text-align:right'>Rounds played</th></tr></thead><tbody>"+rt.map(r=>'<tr class="'+(G===r.game?"hi ":"")+(r.reports<3?"few":"")+'" title="'+esc(r.game)+": "+r.reports+" report"+(r.reports===1?"":"s")+" from "+r.players.toLocaleString("en-US")+" players"+(r.reports<3?". Too few reports to compare.":"")+'"><td>'+esc(r.game)+'</td><td class="num">'+r.reports+'</td><td class="num">'+r.players.toLocaleString("en-US")+'</td><td><span class="rb" style="width:'+Math.max(2,r.per1k/rmx*160)+'px"></span>'+f1(r.per1k)+'</td><td class="num">'+r.rounds.toLocaleString("en-US")+"</td></tr>").join("")+"</tbody>";
   }
   const wk=weeks(sel),wm=Math.max(1,...wk.map(w=>w[1])),thisw=monday(new Date().toISOString().slice(0,10));
   $("#weeks").innerHTML=wk.length?wk.map(([w,n])=>'<div title="Week of '+w+": "+n+' reports"><em>'+(n||"")+'</em><b style="height:'+(n/wm*100)+'%"></b><span>'+new Date(w+"T00:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"})+(w===thisw?"*":"")+"</span></div>").join(""):'<div class="empty">Nothing in this period.</div>';
