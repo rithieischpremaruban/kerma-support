@@ -37,7 +37,7 @@ jobs:
         if: env.SUPABASE_ACCESS_TOKEN != ''
         run: |
           for f in support-api slack-events issues-volume; do
-            supabase functions deploy "$f" --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt
+            supabase functions deploy "$f" --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --yes
           done
 
   site:
