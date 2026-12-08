@@ -33,9 +33,12 @@ jobs:
         if: env.SUPABASE_ACCESS_TOKEN != ''
         with:
           version: latest
-      - name: Deploy support-api
+      - name: Deploy functions (each does its own sign in check, so JWT checks are off)
         if: env.SUPABASE_ACCESS_TOKEN != ''
-        run: supabase functions deploy support-api --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt
+        run: |
+          for f in support-api slack-events issues-volume; do
+            supabase functions deploy "$f" --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt
+          done
 
   site:
     runs-on: ubuntu-latest
