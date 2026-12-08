@@ -1,38 +1,76 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Support Team · Kerma</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css"></head>
+<title>Support Team · Kerma</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css">
+<style>
+.h2{font-size:19px;font-weight:600;letter-spacing:-.015em;margin:0 0 4px}
+.lead{color:var(--ink2);font-size:14px;max-width:680px;margin:0 0 14px}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;position:relative}
+.flow .card{position:relative;display:flex;flex-direction:column}
+.flow .card:not(:last-child)::after{content:"";position:absolute;right:-13px;top:50%;width:10px;height:10px;border-top:2px solid var(--line2);border-right:2px solid var(--line2);transform:translateY(-50%) rotate(45deg);z-index:1}
+.flow .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;font-weight:600}
+.flow h3{margin:12px 0 6px}
+.flow p{font-size:14px}
+.flow ul{margin:8px 0 0;padding-left:18px;font-size:13.5px;color:var(--ink2)}
+.flow li{margin:3px 0}
+.flow .see{margin-top:auto;padding-top:14px;font-size:13px}
+.flow .see a{color:var(--ink);font-weight:600;text-decoration:none}
+.flow .see a:hover{text-decoration:underline}
+@media(max-width:900px){.flow{grid-template-columns:1fr}.flow .card:not(:last-child)::after{right:50%;top:auto;bottom:-13px;transform:translateX(50%) rotate(135deg)}}
+.go{text-decoration:none;transition:box-shadow .2s var(--ease),transform .4s var(--spring)}
+.go:hover{box-shadow:0 1px 2px rgba(0,0,0,.04),0 14px 34px rgba(0,0,0,.1)}
+.go:active{transform:scale(.99);transition-duration:.1s}
+.go h3{display:flex;justify-content:space-between;align-items:center}
+.go .num{font-size:28px;font-weight:600;letter-spacing:-.03em;margin:8px 0 2px;color:var(--ink)}
+.state td{font-size:14px;vertical-align:top}
+.state td:first-child{width:34%;font-weight:600}
+</style></head>
 <body>
-<main>
-  <section class="wrap">
-    <div class="page-head"><span class="eyebrow">Kerma team only</span><h1>Support Team</h1><p>Where operator requests come in, how the assistant handles them, and what still needs a person.</p></div>
-    <div class="grid g3" style="margin-bottom:22px">
-      <a class="card" href="/portal" target="_blank" rel="noopener" style="text-decoration:none"><h3>Support Center ↗</h3><p class="small">What operators see: open it as a demo operator.</p></a>
-      <a class="card" href="/console" style="text-decoration:none"><h3>Support console</h3><p class="small">All requests, priorities and answers to review.</p></a>
-      <a class="card" href="/knowledge" style="text-decoration:none"><h3>Knowledge</h3><p class="small">What the assistant answers from.</p></a>
+<main class="wrap">
+  <div class="page-head"><span class="eyebrow">Kerma team only</span><h1>How Kerma Support works</h1><p>Operators ask in the Support Center or in their Slack channel. An assistant reads the round or the game data, answers what it can prove, and hands everything else to a person with the facts already gathered.</p></div>
+
+  <section aria-labelledby="flowh">
+    <h2 class="h2" id="flowh">One request, four steps</h2>
+    <p class="lead">Shadow mode: the assistant prepares every answer, and nothing reaches an operator's channel without a person at Kerma.</p>
+    <div class="flow">
+      <div class="card"><span class="n">1</span><h3>A request comes in</h3><p>From two places, into one queue.</p>
+        <ul><li>Support Center: named people per operator, so access sets the wallet</li><li>Operator Slack channels: the assistant listens and drafts internally</li></ul>
+        <p class="see">See it: <a href="/portal" target="_blank" rel="noopener">Support Center ↗</a></p></div>
+      <div class="card"><span class="n">2</span><h3>The assistant reads it</h3><p>It decides what the request is about.</p>
+        <ul><li>Game question: answered from the game data and the knowledge base</li><li>Player round: the round is read, never changed</li><li>Change or outage: a request is drafted for the team</li></ul>
+        <p class="see">See it: <a href="/knowledge">Knowledge</a></p></div>
+      <div class="card"><span class="n">3</span><h3>Answer or ticket</h3><p>Proof closes it; money owed goes to a person.</p>
+        <ul><li>Paid, lost or bet not taken: answer with proof and replay, closed</li><li>Win refused by the wallet: P3, or P2 above 1,000x</li><li>Game down for many players: P2, checked before P1</li></ul>
+        <p class="see">See it: <a href="/console">Tickets</a></p></div>
+      <div class="card"><span class="n">4</span><h3>The team learns</h3><p>Every request leaves something behind.</p>
+        <ul><li>Every report is logged by game and problem, compared with how much each game is played</li><li>Kerma answers in operator channels become knowledge suggestions to review</li></ul>
+        <p class="see">See it: <a href="/issues">Issues</a></p></div>
     </div>
   </section>
 
-  <section class="wrap" style="padding:0 22px 10px"><h2 style="font-size:19px;font-weight:600;letter-spacing:-.015em;margin:0 0 10px">Last 10 days in the back office</h2>
-    <div class="grid g4" id="kpis"></div>
-    <p class="small muted" style="margin-top:12px">From the 200 most recent unpaid rounds in the back office, 23 Nov to 3 Dec 2026.</p>
-  </section>
-
-  <section class="wrap" style="padding:36px 22px 0">
-    <h2 style="font-size:19px;font-weight:600;letter-spacing:-.015em;margin:0 0 4px">How a request moves</h2>
-    <p style="color:var(--ink2);font-size:14px;max-width:640px;margin:0 0 14px">Requests start in the Support Center. Slack, Telegram and email will land in the same assistant next.</p>
+  <section style="padding-top:36px" aria-labelledby="nowh">
+    <h2 class="h2" id="nowh">Right now</h2>
+    <p class="lead">Live from the support tool.</p>
     <div class="grid g3">
-      <div class="card"><span class="tag AUTO">1</span><h3 style="margin-top:12px">Only named people ask</h3><p>Each operator names who may open tickets. Access sets the wallet, so nobody types a brand.</p></div>
-      <div class="card"><span class="tag AUTO">2</span><h3 style="margin-top:12px">Round ID or nothing</h3><p>Without a round or transaction ID the clock is paused until it arrives.</p></div>
-      <div class="card"><span class="tag AUTO">3</span><h3 style="margin-top:12px">The round is read, not touched</h3><p>Bets, the win and what the operator's wallet answered. Read only, always.</p></div>
-      <div class="card"><span class="tag AUTO">4</span><h3 style="margin-top:12px">Paid? Proof and close</h3><p>The round history goes out at once. Same for losses and bets that never went through.</p></div>
-      <div class="card"><span class="tag P2">5</span><h3 style="margin-top:12px">Money owed? A person decides</h3><p>A refused win is P3, or P2 above 1,000x the bet or inside a wallet incident.</p></div>
-      <div class="card"><span class="tag P1">6</span><h3 style="margin-top:12px">P1 only after a check</h3><p>Live game or test, logs, other operators. Then the call goes out with the Telegram reference.</p></div>
+      <a class="card go" href="/console"><h3>Tickets <span aria-hidden="true">→</span></h3><div class="num" id="n1"><span class="sk h28"></span></div><p class="small" id="l1">open tickets</p></a>
+      <a class="card go" href="/issues"><h3>Issues <span aria-hidden="true">→</span></h3><div class="num" id="n2"><span class="sk h28"></span></div><p class="small" id="l2">operator reports in the last 30 days</p></a>
+      <a class="card go" href="/knowledge"><h3>Knowledge <span aria-hidden="true">→</span></h3><div class="num" id="n3"><span class="sk h28"></span></div><p class="small" id="l3">suggestions waiting for review</p></a>
     </div>
   </section>
 
-  <section class="wrap" style="padding:36px 22px 0">
-    <h2 style="font-size:19px;font-weight:600;letter-spacing:-.015em;margin:0 0 4px">Priorities</h2>
-    <p style="color:var(--ink2);font-size:14px;max-width:640px;margin:0 0 14px">Set from the issue. A Slack group reviews what the assistant set.</p>
+  <section style="padding-top:36px" aria-labelledby="stateh">
+    <h2 class="h2" id="stateh">What is live and what comes next</h2>
+    <p class="lead">So a demo shows what is real.</p>
+    <div class="card" style="overflow:auto"><table class="state">
+      <tr><td>Support Center</td><td><span class="tag AUTO">Live, Kerma only</span> Kerma signs in and opens it as an operator; the Demo button holds eight ready scenarios. Operators get their own sign in when it goes to clients; email delivery is off in shadow mode.</td></tr>
+      <tr><td>Operator Slack channels</td><td><span class="tag P3">Test</span> Listening and internal drafts run in the test workspace. The real workspace needs a Slack admin to install the app.</td></tr>
+      <tr><td>Round checks</td><td><span class="tag P3">Saved rounds</span> Rounds are read from saved back office data. Live reads start with Kerma's read only rounds service (in preparation) or a back office reporting account.</td></tr>
+      <tr><td>Issues by game</td><td><span class="tag AUTO">Live</span> Alea history from 8 Oct, every new report logged automatically, play volume from Kerma's game data.</td></tr>
+    </table></div>
+  </section>
+
+  <section style="padding-top:36px" aria-labelledby="prih">
+    <h2 class="h2" id="prih">Priorities</h2>
+    <p class="lead">Set from the issue. The team reviews what the assistant set.</p>
     <div class="grid g4">
       <div class="card"><span class="tag P1">P1 · 15 min</span><h3 style="margin-top:12px">Critical</h3><p>Bets failing on live games across players. Around the clock, with a call.</p></div>
       <div class="card"><span class="tag P2">P2 · 1 hour</span><h3 style="margin-top:12px">High</h3><p>A large win refused, or a wallet incident hitting many rounds.</p></div>
@@ -41,10 +79,15 @@
     </div>
   </section>
 </main>
-<script src="/assets/app.js"></script><script src="/assets/data.js"></script>
+<script src="/assets/app.js"></script>
 <script>
-KS.shell("/");KS.gate(()=>{});
-const T=KS.TOTALS;
-document.getElementById("kpis").innerHTML=[[T.unpaid,"unpaid rounds in 10 days"],[T.refusedWins,"wins refused by the operator wallet"],[T.losses,"losses the assistant can close alone"],[T.autoClosed24h,"closed automatically after 24 hours"]].map(k=>'<div class="card stat"><div class="n">'+k[0]+'</div><div class="l">'+k[1]+"</div></div>").join("");
+KS.shell("/");
+const $=KS.$,set=(id,v,l)=>{$("#n"+id).textContent=v;if(l)$("#l"+id).textContent=l};
+KS.gate(async()=>{
+  const [c,i,k]=await Promise.all([KS.staffApi({action:"console"}),KS.staffApi({action:"issues"}),KS.staffApi({action:"kb_list"})]);
+  if(c.error)set(1,"·",c.error);else{const open=(c.tickets||[]).filter(t=>t.status!=="closed"),need=open.filter(t=>["P1","P2","P3"].includes(t.priority)).length;set(1,open.length,"open tickets"+(need?", "+need+" need a person":""));}
+  if(i.error)set(2,"·",i.error);else{const since=new Date(Date.now()-30*864e5).toISOString().slice(0,10);const REQ=["Brand setup","RTP or exposure setting","Game catalogue or game IDs"];set(2,(i.issues||[]).filter(x=>x.reported_on>=since&&!REQ.includes(x.issue_type)).length);}
+  if(k.error)set(3,"·",k.error);else set(3,(k.entries||[]).filter(e=>!e.active&&(e.tags||[]).includes("review")).length);
+});
 </script>
 </body></html>
