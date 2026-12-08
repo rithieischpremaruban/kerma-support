@@ -29,6 +29,10 @@
 .lst select{font-size:12px;padding:3px 6px;border-radius:8px;border:1px solid var(--line2);max-width:200px}
 .fx td{font-size:13.5px;vertical-align:top}
 main .grid.g2{align-items:start}
+.rt td{font-size:13.5px;vertical-align:middle}
+.rt td.num{text-align:right;white-space:nowrap}
+.rt .rb{display:inline-block;height:8px;border-radius:4px;background:var(--acc);vertical-align:middle;margin-right:8px}
+.rt tr.hi td{font-weight:600}
 .printhead{display:none}
 @media print{
   @page{size:A4;margin:14mm}
@@ -70,6 +74,8 @@ main .grid.g2{align-items:start}
     <div class="card"><h2>Real faults on Kerma's side</h2><p class="small" style="margin-bottom:6px">Bugs that were confirmed and fixed or are being fixed.</p><table class="fx" id="defects"><tr><td><span class="sk w80"></span><span class="sk w60"></span><span class="sk w80"></span></td></tr></table></div>
   </div>
 
+  <div class="card" id="ratecard" style="margin-top:16px;overflow:auto" hidden><h2>Reports compared with play</h2><p class="small" style="margin-bottom:6px" id="ratenote"></p><table class="rt" id="rates"></table></div>
+
   <div class="card listcard" style="margin-top:16px;overflow:auto"><h2 id="lhead">All reports</h2><p class="small" style="margin-bottom:6px" id="edithint">Each row links to the original message or ticket.</p><table class="lst" id="list"><tr><td><span class="sk h40"></span><span class="sk h40"></span><span class="sk h40"></span><span class="sk h40"></span></td></tr></table><button class="more noprint" id="listmore" hidden></button></div>
 </main>
 <script src="/assets/app.js"></script>
@@ -79,7 +85,7 @@ const $=KS.$,esc=KS.esc,EDIT=!(KS.staff&&KS.staff.role==="viewer");
 const REQ=["Brand setup","RTP or exposure setting","Game catalogue or game IDs"];
 const SRC={"slack-history":"Slack","slack-live":"Slack","portal":"Support Center"};
 const EXPLAINED=["Payout dispute","Open round, win not in wallet yet","Game rule question","Replay request"];
-let D={issues:[],defects:[],operators:[],types:[],games:[]},OP="",PER="60",G=null,T=null,GMORE=false,LMORE=false,PRINT=false;
+let VOL=[],D={issues:[],defects:[],operators:[],types:[],games:[]},OP="",PER="60",G=null,T=null,GMORE=false,LMORE=false,PRINT=false;
 const PERS=[["30","Last 30 days"],["60","Last 60 days"],["90","Last 90 days"],["all","All time"]];
 const opLabel=k=>(D.operators.find(o=>o.key===k)||{}).label||k;
 const pct=(a,b)=>b?Math.round(a/b*100):0;
@@ -102,6 +108,15 @@ function monday(d){const x=new Date(d+"T00:00:00Z");const w=(x.getUTCDay()+6)%7;
 function weeks(rows){const wk=new Map();rows.forEach(i=>{const m=monday(i.reported_on);wk.set(m,(wk.get(m)||0)+1)});const ks=[...wk.keys()].sort(),all=[];if(ks.length){let d=new Date(ks[0]+"T00:00:00Z");const end=new Date(ks[ks.length-1]+"T00:00:00Z");while(d<=end){all.push(d.toISOString().slice(0,10));d.setUTCDate(d.getUTCDate()+7)}}return all.map(w=>[w,wk.get(w)||0])}
 const nice=d=>new Date(d+"T00:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"});
 const dfs=()=>D.defects.filter(d=>(!OP||d.operator_key===OP));
+// Play volume (Alea, SC and GC, from Kerma's ClickHouse). Per player is the fair yardstick: one craps session is one round.
+const volDays=()=>PER==="all"?90:Number(PER);
+const volOn=()=>VOL.length&&(!OP||OP==="alea");
+function rates(rows){
+  if(!volOn())return[];
+  const d=volDays(),v=new Map(VOL.filter(x=>x.operator_key==="alea"&&x.days===d).map(x=>[x.game,x]));
+  return count(rows.filter(i=>i.operator_key==="alea"),"game").filter(([g])=>v.has(g)).map(([g,c])=>{const x=v.get(g);return{game:g,reports:c.n,players:Number(x.players),rounds:Number(x.rounds),per1k:c.n/Number(x.players)*1000}}).sort((a,b)=>b.per1k-a.per1k);
+}
+const f1=x=>x>=10?Math.round(x).toString():x.toFixed(1);
 function summary(rows){
   if(!rows.length)return["No reports in "+periodText()+"."];
   const g=count(rows,"game").filter(x=>x[0]!=="Not named"&&x[0]!=="No game"),t=count(rows,"issue_type"),df=dfs(),open=df.filter(d=>!d.fixed_on);
@@ -109,6 +124,8 @@ function summary(rows){
   const out=[];
   out.push("<b>"+rows.length+" reports</b> in "+periodText()+(OP?" from "+esc(opLabel(OP)):"")+", naming "+rows.reduce((a,i)=>a+Number(i.rounds||0),0)+" player rounds.");
   if(g[0])out.push("<b>"+esc(g[0][0])+"</b> is the most reported game: "+g[0][1].n+" reports, "+pct(g[0][1].n,rows.length)+"% of all."+(g[1]?" Next: "+esc(g[1][0])+" ("+g[1][1].n+")"+(g[2]?" and "+esc(g[2][0])+" ("+g[2][1].n+")":"")+".":""));
+  const rt=rates(rows);
+  if(rt.length>1){const tot=rt.reduce((a,r)=>a+r.reports,0)/rt.reduce((a,r)=>a+r.players,0)*1000,hi=rt[0];out.push("Compared with how many players each game had, <b>"+esc(hi.game)+"</b> stands out: "+f1(hi.per1k)+" reports per 1,000 players, against "+f1(tot)+" across all reported games.")}
   if(t[0])out.push("Most common problem: <b>"+esc(t[0][0].toLowerCase())+"</b> ("+t[0][1].n+")"+(t[1]?", then "+esc(t[1][0].toLowerCase())+" ("+t[1][1].n+")":"")+".");
   out.push("<b>"+pct(expl,rows.length)+"% were explained by the game rules</b> (payout disputes, open rounds, rule questions, replays). <b>"+df.length+" real fault"+(df.length===1?"":"s")+"</b> on Kerma's side"+(open.length?", "+open.length+" still open ("+open.map(d=>esc(d.game)).join(", ")+")":df.length?", all fixed":"")+".");
   if(req)out.push("Not counted above: "+req+" setup request"+(req===1?"":"s")+" (new brands, RTP or exposure settings, game catalogue).");
@@ -123,6 +140,13 @@ function draw(){
   $("#kpis").innerHTML=[[rows.length,"reports"],[rows.reduce((a,i)=>a+Number(i.rounds||0),0),"player rounds named"],[top?pct(top[1].n,rows.length)+"%":"0%",top?"about "+esc(top[0]):"top game"],[df.length,"real Kerma faults"]].map(k=>'<div class="card stat"><div class="n">'+k[0]+'</div><div class="l">'+k[1]+"</div></div>").join("");
   bars("bygame",T?rows.filter(i=>i.issue_type===T):rows,G,v=>G=v,GMORE?0:8);
   bars("bytype",G?rows.filter(i=>i.game===G):rows,T,v=>T=v,0);
+  const rt=rates(T?rows.filter(i=>i.issue_type===T):rows),rmx=Math.max(1e-9,...rt.map(r=>r.per1k));
+  $("#ratecard").hidden=!rt.length;
+  if(rt.length){
+    const until=(VOL[0]&&VOL[0].data_until||"").slice(0,10);
+    $("#ratenote").textContent="Alea players and rounds in the last "+volDays()+" days"+(PER==="all"?" (play data covers 90 days)":"")+", from Kerma's game data up to "+until+". One craps session is one round, so reports per player is the fair comparison."+(T?" Filtered to: "+T+".":"");
+    $("#rates").innerHTML="<thead><tr><th>Game</th><th style='text-align:right'>Reports</th><th style='text-align:right'>Players</th><th>Reports per 1,000 players</th><th style='text-align:right'>Rounds played</th></tr></thead><tbody>"+rt.map(r=>'<tr'+(G===r.game?' class="hi"':'')+' title="'+esc(r.game)+": "+r.reports+" reports from "+r.players.toLocaleString("en-US")+' players"><td>'+esc(r.game)+'</td><td class="num">'+r.reports+'</td><td class="num">'+r.players.toLocaleString("en-US")+'</td><td><span class="rb" style="width:'+Math.max(2,r.per1k/rmx*160)+'px"></span>'+f1(r.per1k)+'</td><td class="num">'+r.rounds.toLocaleString("en-US")+"</td></tr>").join("")+"</tbody>";
+  }
   const wk=weeks(sel),wm=Math.max(1,...wk.map(w=>w[1])),thisw=monday(new Date().toISOString().slice(0,10));
   $("#weeks").innerHTML=wk.length?wk.map(([w,n])=>'<div title="Week of '+w+": "+n+' reports"><em>'+(n||"")+'</em><b style="height:'+(n/wm*100)+'%"></b><span>'+new Date(w+"T00:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"})+(w===thisw?"*":"")+"</span></div>").join(""):'<div class="empty">Nothing in this period.</div>';
   $("#defects").innerHTML=df.length?"<thead><tr><th>Game</th><th>What happened</th><th>Status</th></tr></thead><tbody>"+df.map(d=>'<tr><td><b>'+esc(d.game)+"</b></td><td>"+esc(d.summary)+(d.impact?'<div class="small muted">'+esc(d.impact)+"</div>":"")+"</td><td>"+(d.fixed_on?'<span class="tag AUTO">Fixed</span><div class="small muted" style="white-space:nowrap">'+nice(d.fixed_on)+"</div>":'<span class="tag P2">Open</span>')+"</td></tr>").join("")+"</tbody>":'<tr><td class="small muted">None recorded.</td></tr>';
@@ -154,6 +178,8 @@ $("#xls").onclick=async()=>{
   pctSheet("By game","game",28);pctSheet("By problem","issue_type",36);
   const tg=count(rows,"game").map(x=>x[0]),tt=count(rows,"issue_type").map(x=>x[0]);
   sheet("Game x problem",[["Game",...tt,"Total"],...tg.map(g=>{const r=tt.map(t=>rows.filter(i=>i.game===g&&i.issue_type===t).length);return [g,...r.map(n=>n||""),r.reduce((a,b)=>a+b,0)]})],[28,...tt.map(()=>18),8]);
+  const rtx=rates(rows);
+  if(rtx.length)sheet("Per player",[["Game","Reports","Players ("+volDays()+" days)","Reports per 1,000 players","Rounds played"],...rtx.map(r=>[r.game,r.reports,r.players,Math.round(r.per1k*100)/100,r.rounds]),[],["Alea SC and GC play from Kerma's game data. One craps session is one round, so reports per player is the fair comparison."]],[28,10,18,24,16]);
   sheet("Per week",[["Week starting","Reports"],...weeks(rows)],[16,10]);
   sheet("Real faults",[["Game","Found","Fixed","What happened","Impact"],...dfs().map(d=>[d.game,d.found_on||"",d.fixed_on||"Open",d.summary,d.impact||""])],[22,12,12,80,50]);
   sheet("All reports",[["Date","Operator","Game","Problem","Rounds","Source","Link"],...[...rows,...requests()].sort((a,b)=>b.reported_on.localeCompare(a.reported_on)).map(i=>[i.reported_on,opLabel(i.operator_key),i.game,i.issue_type,Number(i.rounds||0),SRC[i.source]||i.source,i.source_url||""])],[12,16,26,32,8,14,60]);
@@ -164,6 +190,7 @@ $("#xls").onclick=async()=>{
 async function load(){
   const d=await KS.staffApi({action:"issues"});
   if(d.error){$("#summary").innerHTML='<li class="alert">'+esc(d.error)+"</li>";return;}
+  try{const v=await fetch(KS.API_URL.replace("support-api","issues-volume"),{method:"POST",headers:{Authorization:"Bearer "+KS.staff.token}}).then(r=>r.json());VOL=v.volume||[]}catch(e){VOL=[]}
   D=d;$("#fop").innerHTML='<option value="">All operators</option>'+D.operators.map(o=>'<option value="'+esc(o.key)+'">'+esc(o.label)+"</option>").join("");
   draw();
 }

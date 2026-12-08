@@ -59,7 +59,7 @@ async function sendCode(email: string, code: string) {
 
 // ---------- Tequity, read only ----------
 type Tx = { type: string; amount: number; currency: string; status: string; answer: string | null };
-type Round = { round_id: string; wallet: string; operator: string | null; brand: string | null; game: string | null; variant: string | null; status: string; created_at_bo: string | null; completed_at_bo: string | null; failed_at_bo: string | null; fail_reason: string | null; tx: Tx[]; source: string };
+type Round = { round_id: string; wallet: string; operator: string | null; brand: string | null; game: string | null; variant: string | null; status: string; created_at_bo: string | null; completed_at_bo: string | null; failed_at_bo: string | null; fail_reason: string | null; tx: Tx[]; source: string; balance_before?: number; balance_after?: number };
 const Q_ROUND = 'query($r: JSON){ rounds(filter:[{field:"roundId", type: EQUAL, value:$r}], sort:{field:"createdAt", order: ASC}) { items { roundId createdAt failedAt failReason completedAt status game variant } } }';
 const Q_TX = 'query($r: JSON){ transactions(filter:[{field:"roundId", type: EQUAL, value:$r}], sort:{field:"createdAt", order: ASC}, limit: 100) { items { type amount currency status failReason wallet operator brand } } }';
 async function gql(query: string, variables: Record<string, unknown>, token: string) {
@@ -79,8 +79,32 @@ async function teqLogin() {
   return t as string;
 }
 const iso = (v: unknown) => (typeof v === "number" && v > 0 ? new Date(v).toISOString() : null);
+// ---------- Kerma rounds API (ClickHouse behind a read only service in Kerma's AWS); used first when configured ----------
+// Only finished rounds are in that data, and it holds no wallet answer: "settled" is its own status, never "finished".
+async function roundFromService(id: string): Promise<{ round: Round | null; note: string }> {
+  const url = (Deno.env.get("ROUNDS_API_URL") ?? "").trim().replace(/\/$/, ""), token = (Deno.env.get("ROUNDS_API_TOKEN") ?? "").trim();
+  if (!url || !token) return { round: null, note: "" };
+  try {
+    const r = await fetch(`${url}/v1/rounds/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) });
+    if (!r.ok) return { round: null, note: `kerma data ${r.status}` };
+    const d = await r.json() as Record<string, unknown>;
+    if (!d.found) return { round: null, note: "kerma data: not there yet (open or not imported)" };
+    const cur = String(d.currency ?? "").toUpperCase(), steps = (d.steps as Record<string, unknown>[]) ?? [];
+    const round: Round = {
+      round_id: id, wallet: cur.toLowerCase(), operator: (d.tenant as string) ?? null, brand: null, game: (d.game as string) ?? null, variant: null,
+      status: d.status === "resolved" ? "settled" : String(d.status), created_at_bo: (d.opened_at as string) ?? null, completed_at_bo: (d.closed_at as string) ?? null, failed_at_bo: null, fail_reason: null,
+      tx: [{ type: "withdraw", amount: Number(d.bet ?? 0), currency: cur, status: "finished", answer: null }, { type: "deposit", amount: Number(d.win ?? 0), currency: cur, status: "finished", answer: null }],
+      source: "kerma data", balance_before: Number(steps[0]?.balance_before), balance_after: Number(steps[steps.length - 1]?.balance_after),
+    };
+    const { balance_before: _b, balance_after: _a, ...cache } = round;
+    await db.from("support_rounds_cache").upsert({ ...cache, read_at: new Date().toISOString() });
+    return { round, note: "" };
+  } catch (e) { return { round: null, note: "kerma data off: " + (e instanceof Error ? e.message : String(e)).slice(0, 80) }; }
+}
 async function getRound(id: string) {
-  let note = "";
+  const fromSvc = await roundFromService(id);
+  if (fromSvc.round) return { round: fromSvc.round, source: "kerma data" };
+  let note = fromSvc.note ? fromSvc.note + "; " : "";
   try {
     const t = await teqLogin();
     const it = (((await gql(Q_ROUND, { r: id }, t)).rounds as { items?: Record<string, unknown>[] })?.items ?? [])[0];
@@ -91,10 +115,10 @@ async function getRound(id: string) {
       await db.from("support_rounds_cache").upsert({ ...round, read_at: new Date().toISOString() });
       return { round, source: "live" };
     }
-    note = "live: not found";
+    note += "live: not found";
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e);
-    note = /Cannot query field/.test(m) ? "live blocked: no gameplay permission" : "live off: " + m.slice(0, 100);
+    note += /Cannot query field/.test(m) ? "live blocked: no gameplay permission" : "live off: " + m.slice(0, 100);
   }
   const { data } = await db.from("support_rounds_cache").select("*").eq("round_id", id).maybeSingle();
   return { round: (data as Round) ?? null, source: data ? `snapshot (${note})` : note };
@@ -271,6 +295,13 @@ async function verdict(r: Round): Promise<Verdict> {
   const bets = r.tx.filter((t) => t.type === "withdraw" && t.status === "finished").reduce((a, t) => a + Number(t.amount), 0);
   const cur = r.tx[0]?.currency ?? "";
   const dep = [...r.tx].reverse().find((t) => t.type === "deposit");
+  if (r.status === "settled") {
+    const win = Number(dep?.amount ?? 0), bb = r.balance_before, ba = r.balance_after;
+    const fits = Number.isFinite(bb) && Number.isFinite(ba) && Math.abs((ba as number) - (bb as number) - (win - bets)) < 0.011;
+    const moved = fits ? ` The player's balance went from ${num(bb as number)} to ${num(ba as number)} ${cur}.` : "";
+    if (fits) return { kind: "paid", priority: "AUTO", label: "Paid, balance matches", close: true, internal: "From Kerma's ClickHouse records: the balance change equals win minus bet. The wallet's own answer is not in this data.", reply: `I checked round ${short} on ${gameName(r.game)}. Kerma's records show it closed at ${utc(r.completed_at_bo)}: bet ${num(bets)} ${cur}, win ${num(win)} ${cur}.${moved} The payout matches the round, so I'm closing this conversation. The full round history is in the ticket.` };
+    return { kind: "settled_check", priority: "P4", label: "Closed in Kerma records, wallet to check", close: false, internal: "Kerma's records show the round closed, but the balance change does not equal win minus bet (other play in between, or a refused credit). Check the wallet answer in the back office.", reply: `I checked round ${short} on ${gameName(r.game)}. Kerma's records show it closed at ${utc(r.completed_at_bo)}: bet ${num(bets)} ${cur}, win ${num(win)} ${cur}. A colleague checks that the win reached the player's balance and answers here.` };
+  }
   if (r.status === "finished") return { kind: "paid", priority: "AUTO", label: "Paid correctly", close: true, reply: `I checked round ${short} on ${gameName(r.game)}. It finished at ${utc(r.completed_at_bo)}: bet ${num(bets)} ${cur}, win ${num(dep?.amount ?? 0)} ${cur}, and your wallet confirmed the credit. The payout was correct, so I'm closing this conversation. The full round history is in the ticket as proof.` };
   if (r.status === "unpaid") {
     const win = Number(dep?.amount ?? 0), why = dep?.answer ?? "";
@@ -802,19 +833,20 @@ Deno.serve(async (req) => {
         if (error) throw new Error(error.message);
         return json({ ok: true });
       }
-      const [{ data: issues }, { data: defects }, { data: ops }, { data: tk }, { data: games }] = await Promise.all([
+      const [{ data: issues }, { data: defects }, { data: ops }, { data: tk }, { data: games }, { data: volume }] = await Promise.all([
         db.from("support_issues").select("id, operator_key, reported_on, game, issue_type, rounds, source, source_url").order("reported_on", { ascending: false }).limit(5000),
         db.from("support_defects").select("*").order("found_on", { ascending: false }),
         db.from("support_operators").select("key, label, demo"),
         db.from("support_tickets").select("ref, operator_key, kind, round_id, created_at").gte("created_at", "2026-12-07T09:00:00Z").order("created_at", { ascending: false }).limit(1000), // earlier Support Center tickets were tests
         db.from("support_games").select("name").order("name"),
+        db.from("support_game_volume").select("operator_key, game, days, rounds, players, data_until").not("game", "is", null),
       ]);
       const demo = new Set((ops ?? []).filter((o) => o.demo).map((o) => o.key));
       const rids = [...new Set((tk ?? []).map((t) => t.round_id).filter(Boolean))];
       const { data: rc } = rids.length ? await db.from("support_rounds_cache").select("round_id, game").in("round_id", rids) : { data: [] };
       const gm = new Map((rc ?? []).map((r) => [r.round_id, r.game]));
       const portal = (tk ?? []).filter((t) => !demo.has(t.operator_key)).map((t) => ({ id: null, operator_key: t.operator_key, reported_on: String(t.created_at).slice(0, 10), game: t.round_id && gm.get(t.round_id) ? gameName(gm.get(t.round_id) as string) : "Not named", issue_type: KIND_TYPE[t.kind] ?? "Other", rounds: t.round_id ? 1 : 0, source: "portal", source_url: `${SITE}/console?t=${t.ref}` }));
-      return json({ issues: [...(issues ?? []), ...portal], defects: defects ?? [], operators: (ops ?? []).filter((o) => !o.demo).map((o) => ({ key: o.key, label: o.label })), types: ISSUE_TYPES, games: (games ?? []).map((g) => g.name) });
+      return json({ issues: [...(issues ?? []), ...portal], defects: defects ?? [], operators: (ops ?? []).filter((o) => !o.demo).map((o) => ({ key: o.key, label: o.label })), types: ISSUE_TYPES, games: (games ?? []).map((g) => g.name), volume: volume ?? [] });
     }
     if (a === "kb_list" || a === "kb_save") {
       const me = await staff(req);
