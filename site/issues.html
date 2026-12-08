@@ -116,7 +116,7 @@ const volOn=()=>VOL.length&&(!OP||OP==="alea");
 function rates(rows){
   if(!volOn())return[];
   const d=volDays(),v=new Map(VOL.filter(x=>x.operator_key==="alea"&&x.days===d).map(x=>[x.game,x]));
-  return count(rows.filter(i=>i.operator_key==="alea"),"game").filter(([g])=>v.has(g)).map(([g,c])=>{const x=v.get(g);return{game:g,reports:c.n,players:Number(x.players),rounds:Number(x.rounds),per1k:c.n/Number(x.players)*1000}}).sort((a,b)=>b.per1k-a.per1k);
+  return count(rows.filter(i=>i.operator_key==="alea"),"game").filter(([g])=>v.has(g)).map(([g,c])=>{const x=v.get(g);return{game:g,reports:c.n,players:Number(x.players),rounds:Number(x.rounds),per1k:c.n/Number(x.players)*1000}}).sort((a,b)=>(b.reports>=3)-(a.reports>=3)||b.per1k-a.per1k);
 }
 const f1=x=>x>=10?Math.round(x).toString():x.toFixed(1);
 function summary(rows){
