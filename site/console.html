@@ -71,6 +71,7 @@ function open(t){
 function show(o){$("#panel").classList.toggle("open",o);$("#scrim").classList.toggle("open",o);$("#panel").setAttribute("aria-hidden",!o);if(!o){cur=null;draw();history.replaceState(null,"",location.pathname);}}
 $("#pclose").onclick=()=>show(false);$("#scrim").onclick=()=>show(false);document.addEventListener("keydown",e=>{if(e.key==="Escape")show(false)});
 $("#q").oninput=e=>{Q=e.target.value;draw()};$("#reload").onclick=()=>{load();KS.toast("Updated")};
+KS.refresh=load;
 KS.gate(async()=>{await load();const ref=new URLSearchParams(location.search).get("t");if(ref){const t=D.tickets.find(x=>x.ref===ref);if(t){F="all";open(t);}}timer=setInterval(load,20000);});
 </script>
 </body></html>

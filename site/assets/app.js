@@ -26,6 +26,17 @@ window.KS = window.KS || {};
   KS.status = (s) => '<span class="st ' + KS.esc(s) + '">' + KS.esc(String(s).replace("_", " ")) + "</span>";
   KS.txTable = (tx) => !tx || !tx.length ? "" : '<table><thead><tr><th>Step</th><th>Amount</th><th>Status</th><th>Wallet answer</th></tr></thead><tbody>' + tx.map((t) => '<tr><td>' + (t.type === "withdraw" ? "Bet" : "Win credit") + '</td><td>' + KS.num(t.amount) + " " + KS.esc(t.currency) + '</td><td class="' + (t.status === "finished" ? "ok" : "bad") + '">' + KS.esc(t.status) + "</td><td>" + KS.esc(t.answer || "ok") + "</td></tr>").join("") + "</tbody></table>";
 
+  // Direction of a page switch: the page steps in from the side of the tab that was clicked
+  const ORDER = ["/", "/console", "/knowledge", "/operators", "/issues", "/insights"];
+  const idx = (u) => { try { return ORDER.indexOf(new URL(u, location.href).pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"); } catch (e) { return -1; } };
+  window.addEventListener("pagereveal", (e) => {
+    if (!e.viewTransition) return;
+    const act = window.navigation && window.navigation.activation;
+    const from = act && act.from ? idx(act.from.url) : -1, to = idx(location.href);
+    if (from < 0 || to < 0 || from === to) return;
+    e.viewTransition.types.add(to > from ? "fwd" : "back");
+  });
+
   // Press feedback: the button the person just used shows a spinner while the server works (as in the client area)
   let lastBtn = null, lastAt = 0;
   const pick = (b) => { lastBtn = b; lastAt = Date.now(); };
@@ -37,7 +48,7 @@ window.KS = window.KS || {};
     else { clearTimeout(b._bt); b.classList.remove("busy"); b.removeAttribute("aria-busy"); b.disabled = !!b._wasDis; }
   };
   // Data arriving for the first time rises in instead of popping
-  KS.reveal = () => { const m = document.querySelector("main"); if (!m || KS._revealed) return; KS._revealed = true; m.classList.add("ks-reveal"); setTimeout(() => m.classList.remove("ks-reveal"), 900); };
+  KS.reveal = () => { const m = document.querySelector("main"); if (!m || KS._revealed) return; KS._revealed = true; if (KS.fromCache) return; m.classList.add("ks-reveal"); setTimeout(() => m.classList.remove("ks-reveal"), 900); };
   KS.api = async function (payload, headers) {
     const b = lastBtn && Date.now() - lastAt < 600 && document.contains(lastBtn) ? lastBtn : null;
     lastBtn = null;
@@ -66,10 +77,44 @@ window.KS = window.KS || {};
 
   // ---------- Kerma team sign in (one time code by email) ----------
   try { const s = JSON.parse(localStorage.getItem("ks_staff") || "null"); if (s && s.exp > Date.now()) KS.staff = s; } catch (e) {}
-  KS.staffApi = (payload) => KS.api(payload, KS.staff ? { Authorization: "Bearer " + KS.staff.token } : {}).then((d) => { if (d._status === 401 && /team sign in/i.test(d.error || "")) { KS.signOut(); } KS.reveal(); return d; });
-  KS.signOut = () => { try { localStorage.removeItem("ks_staff"); localStorage.removeItem("ks_session"); } catch (e) {} location.reload(); };
+  // Instant tab switches, as in the client area: read calls answer from the last copy in this tab at once,
+  // the server is asked in the background, and the page redraws quietly only if something changed.
+  const READS = ["console", "issues", "kb_list", "ops_list"];
+  const asked = new Set();
+  let rerunT = null;
+  const cacheGet = (k) => { try { return JSON.parse(sessionStorage.getItem("ks_c_" + k) || "null"); } catch (e) { return null; } };
+  const cacheSet = (k, v) => { try { sessionStorage.setItem("ks_c_" + k, JSON.stringify(v)); } catch (e) {} };
+  KS.cacheClear = () => { try { Object.keys(sessionStorage).filter((k) => k.startsWith("ks_c_")).forEach((k) => sessionStorage.removeItem(k)); } catch (e) {} };
+  KS.fromCache = false;
+  KS.swr = async (key, fetcher) => {
+    const hit = cacheGet(key);
+    if (hit && !asked.has(key)) {
+      asked.add(key); KS.fromCache = true;
+      fetcher().then((d) => {
+        if (!d || d.error) return;
+        if (JSON.stringify(d) === JSON.stringify(hit)) return;
+        cacheSet(key, d);
+        clearTimeout(rerunT); rerunT = setTimeout(() => { const f = KS.refresh || KS._ready; if (f) f(); }, 60);
+      });
+      return hit;
+    }
+    if (hit) return hit;
+    asked.add(key);
+    const d = await fetcher();
+    if (d && !d.error) cacheSet(key, d);
+    return d;
+  };
+  const rawStaff = (payload) => KS.api(payload, KS.staff ? { Authorization: "Bearer " + KS.staff.token } : {}).then((d) => { if (d._status === 401 && /team sign in/i.test(d.error || "")) { KS.signOut(); } return d; });
+  KS.staffApi = async (payload) => {
+    let d;
+    if (READS.includes(payload.action)) d = await KS.swr(payload.action, () => rawStaff(payload));
+    else { d = await rawStaff(payload); KS.cacheClear(); asked.clear(); }
+    KS.reveal(); return d;
+  };
+  KS.signOut = () => { try { localStorage.removeItem("ks_staff"); localStorage.removeItem("ks_session"); } catch (e) {} KS.cacheClear(); location.reload(); };
   KS.gate = function (ready) {
     const main = document.querySelector("main");
+    KS._ready = ready;
     if (KS.staff) { ready(); return; }
     main.hidden = true; document.body.classList.add("locked");
     const box = document.createElement("section");

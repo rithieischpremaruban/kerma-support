@@ -190,9 +190,10 @@ $("#xls").onclick=async()=>{
 };
 
 async function load(){
-  const d=await KS.staffApi({action:"issues"});
+  const vol=()=>fetch(KS.API_URL.replace("support-api","issues-volume"),{method:"POST",headers:{Authorization:"Bearer "+KS.staff.token}}).then(r=>r.json()).catch(()=>({volume:[]}));
+  const [d,v]=await Promise.all([KS.staffApi({action:"issues"}),KS.swr("volume",vol)]);
   if(d.error){$("#summary").innerHTML='<li class="alert">'+esc(d.error)+"</li>";return;}
-  try{const v=await fetch(KS.API_URL.replace("support-api","issues-volume"),{method:"POST",headers:{Authorization:"Bearer "+KS.staff.token}}).then(r=>r.json());VOL=v.volume||[]}catch(e){VOL=[]}
+  VOL=(v&&v.volume)||[];
   D=d;$("#fop").innerHTML='<option value="">All operators</option>'+D.operators.map(o=>'<option value="'+esc(o.key)+'">'+esc(o.label)+"</option>").join("");
   draw();
 }
