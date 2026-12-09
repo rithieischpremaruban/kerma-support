@@ -400,13 +400,21 @@ No greeting line, no sign off, no placeholders in brackets. At most 5 sentences.
   return end > 40 ? t2.slice(0, end + 1) : t2;
 }
 
+// Who is pinged in Slack for what. Set in support_settings.slack_route as JSON:
+// {"incident": "<!subteam^S123>", "rounds": "<@U123>", "config": "<@U456>", "default": "<!here>"}
+const routeOf = (kind: string) => kind === "incident" ? "incident" : kind === "change" ? "config" : ["question", "faq_draft"].includes(kind) ? "default" : "rounds";
+async function routeMention(kind: string) {
+  let r: Record<string, string> = {};
+  try { r = JSON.parse((await setting("slack_route")) ?? "{}"); } catch (_) { /* keep default */ }
+  return r[routeOf(kind)] || r.default || "<!here>";
+}
 // The ticket's parent message in the support channel: summary, proposed answer and buttons. Team replies go in its thread.
 function ticketBlocks(ref: string, t: Record<string, unknown>, opLabel: string) {
   const open = t.status !== "closed";
   const btn = (text: string, action_id: string, style?: string) => ({ type: "button", text: { type: "plain_text", text }, action_id, value: ref, ...(style ? { style } : {}) });
   const actions: Record<string, unknown>[] = [];
   if (open && t.draft) actions.push(btn(/already credited by hand/i.test(String(t.internal ?? "")) ? "Approve, send and close" : CRITICAL.has(String(t.kind)) ? "Approve and send" : "Send proposed answer", "send_draft", "primary"));
-  if (open) actions.push(btn("Write answer", "write_answer", t.draft ? undefined : "primary"));
+  if (open) actions.push(btn(t.draft ? "Edit and send" : "Write answer", "write_answer", t.draft ? undefined : "primary"));
   if (open) actions.push(btn("Assign to me", "assign_me"));
   actions.push(open ? btn("Close", "close") : btn("Reopen", "reopen"));
   actions.push({ type: "button", text: { type: "plain_text", text: "Console" }, url: `${SITE}/console?t=${ref}`, action_id: "console" });
@@ -422,7 +430,11 @@ function ticketBlocks(ref: string, t: Record<string, unknown>, opLabel: string) 
 async function ticketPost(ref: string, t: Record<string, unknown>, opLabel: string) {
   const ch = await setting("slack_channel");
   if (!ch) return;
-  const d = await slackApi("chat.postMessage", { channel: ch, text: ticketText(ref, t, opLabel), blocks: ticketBlocks(ref, t, opLabel), unfurl_links: false });
+  // Open requests ping whoever owns that kind of request; P1 and P2 say so loudly
+  const p = String(t.priority);
+  const lead = t.status === "closed" ? "" : `${await routeMention(String(t.kind))} ${p === "P1" || p === "P2" ? `:rotating_light: *${p}: someone needs to take this now.*` : "New request for you."}`;
+  const blocks = ticketBlocks(ref, t, opLabel);
+  const d = await slackApi("chat.postMessage", { channel: ch, text: (lead ? lead + "\n" : "") + ticketText(ref, t, opLabel), blocks: lead ? [{ type: "section", text: { type: "mrkdwn", text: lead } }, ...blocks] : blocks, unfurl_links: false });
   if (d.ok && d.ts) await db.from("support_tickets").update({ slack_ts: String(d.ts) }).eq("ref", ref);
 }
 // Posts into the ticket's thread; tickets from before threads get a normal channel message
@@ -477,7 +489,43 @@ async function deliver(t: Record<string, unknown>, text: string, by: string) {
   await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: by, event: "delivered", detail: { to: t.user_email } });
   return true;
 }
+// Half way through the first answer window and nobody has taken the request: ask again, once
+async function nudgeTick() {
+  const { data } = await db.from("support_tickets").select("id, ref, priority, label, kind, operator_key, created_at, first_response_due, slack_ts").eq("status", "open").is("first_response_at", null).is("assignee", null).is("nudged_at", null).not("first_response_due", "is", null).limit(100);
+  let n = 0;
+  for (const t of data ?? []) {
+    const start = new Date(t.created_at).getTime(), due = new Date(t.first_response_due).getTime();
+    if (Date.now() < start + (due - start) / 2 || Date.now() > due) continue;
+    const left = Math.max(1, Math.round((due - Date.now()) / 60000));
+    await threadPost(t, `${await routeMention(String(t.kind))} :hourglass_flowing_sand: *${t.priority} · ${t.ref}* has no owner yet and ${left} min left for the first answer. Press *Assign to me* if you take it.`, t.priority === "P1" || t.priority === "P2");
+    await db.from("support_tickets").update({ nudged_at: new Date().toISOString() }).eq("id", t.id);
+    n++;
+  }
+  return n;
+}
+// The morning summary for the support channel, and the same text for /kerma status
+async function digestText() {
+  const now = Date.now();
+  const { data: open } = await db.from("support_tickets").select("ref, priority, label, kind, operator_key, draft, assignee, first_response_due, first_response_at, created_at").neq("status", "closed").order("created_at");
+  const o = open ?? [];
+  const by = (p: string) => o.filter((t) => t.priority === p).length;
+  const overdue = o.filter((t) => !t.first_response_at && t.first_response_due && new Date(t.first_response_due).getTime() < now);
+  const approve = o.filter((t) => t.draft && CRITICAL.has(String(t.kind)));
+  const since = new Date(now - 24 * 3600e3).toISOString();
+  const { count: newDay } = await db.from("support_tickets").select("id", { count: "exact", head: true }).gte("created_at", since);
+  const { count: autoDay } = await db.from("support_tickets").select("id", { count: "exact", head: true }).gte("created_at", since).eq("status", "closed").is("first_response_at", null);
+  const line = (t: Record<string, unknown>) => `• ${t.priority} · <${SITE}/console?t=${t.ref}|${t.ref}> · ${t.label} · ${t.operator_key}${t.assignee ? ` · ${t.assignee}` : " · *no owner*"}`;
+  return [
+    `:sunrise: *Kerma Support, ${new Date().toISOString().slice(0, 10)}*`,
+    `*Open:* ${o.length} (P1 ${by("P1")} · P2 ${by("P2")} · P3 ${by("P3")} · P4 ${by("P4")})`,
+    `*Last 24 h:* ${newDay ?? 0} new requests, ${autoDay ?? 0} answered by the assistant with proof`,
+    overdue.length ? `\n:rotating_light: *Overdue (${overdue.length})*\n${overdue.slice(0, 8).map(line).join("\n")}` : ":white_check_mark: Nothing overdue",
+    approve.length ? `\n:lock: *Waiting for approval (${approve.length})*\n${approve.slice(0, 8).map(line).join("\n")}` : "",
+    o.filter((t) => !t.assignee && !overdue.includes(t)).length ? `\n*Open without owner*\n${o.filter((t) => !t.assignee && !overdue.includes(t)).slice(0, 8).map(line).join("\n")}` : "",
+  ].filter(Boolean).join("\n");
+}
 async function slaTick() {
+  await nudgeTick();
   const { data } = await db.from("support_tickets").select("id, ref, priority, label, operator_key, assignee, first_response_due, slack_ts").eq("status", "open").is("first_response_at", null).is("sla_alerted_at", null).lt("first_response_due", new Date().toISOString()).limit(50);
   for (const t of data ?? []) {
     const late = Math.round((Date.now() - new Date(t.first_response_due).getTime()) / 60000);
@@ -574,6 +622,24 @@ Deno.serve(async (req) => {
     if (req.headers.get("authorization") && !["issues", "staff_code", "staff_verify"].includes(String(a))) {
       const who = await staff(req);
       if (who?.role === "viewer") return json({ error: "Your access shows Issues and Insights only." }, 403);
+    }
+    if (a === "digest" || a === "team_round") {
+      const k = await setting("cron_key");
+      if (!k || req.headers.get("x-cron-key") !== k) return json({ error: "Not allowed." }, 401);
+      if (a === "digest") {
+        const text = await digestText();
+        if (body.post !== false) { const ch = await setting("slack_channel"); if (ch) await slackApi("chat.postMessage", { channel: ch, text, unfurl_links: false }); }
+        return json({ ok: true, text });
+      }
+      // Kerma team only (/kerma round in the support channel): any wallet, read only
+      const id = String(body.round ?? "").toLowerCase();
+      if (!UUID.test(id)) return json({ text: "Send a full round ID: `/kerma round 8b6c1a2e-...`" });
+      const { round, source } = await getRound(id);
+      if (!round) return json({ text: `Round ${id.slice(0, 8)} not found (${source}).` });
+      const v = await classify(round);
+      const tx = round.tx.map((x) => `${/withdraw|bet/i.test(x.type) ? "Bet" : "Win"} ${x.amount} ${x.currency} · ${x.status}${x.answer ? ` · ${x.answer}` : ""}`).join("\n");
+      const { data: tks } = await db.from("support_tickets").select("ref, status, operator_key").eq("round_id", id);
+      return json({ text: [`*${v.label}* · ${round.game ?? "?"} · wallet ${round.wallet} · brand ${round.brand ?? "?"} · ${round.status}`, tx, `What the operator would be told: ${v.reply}`, v.internal ? `Internal: ${v.internal}` : "", (tks ?? []).length ? `Requests: ${(tks ?? []).map((t) => `${t.ref} (${t.operator_key}, ${t.status})`).join(", ")}` : "No request for this round yet.", `Data: ${source}`].filter(Boolean).join("\n") });
     }
     if (a === "sla_tick") {
       const k = await setting("cron_key");
@@ -744,9 +810,27 @@ Deno.serve(async (req) => {
         if (ans.credited === "Yes, already credited") row.internal = `${row.internal ?? ""} | Operator says the player was already credited by hand: nothing more owed, close after a check.`;
         if (CRITICAL.has(String(row.kind))) row.internal = `${row.internal ?? ""} | Critical: answer only after approval.`;
         const detail = { ...(p.detail ?? {}), text: details || String(p.detail?.text ?? ""), title: title || null, confirmed: true, answers: ans };
+        // Two operators reporting the same game within 30 minutes is one outage, not two tickets: raise both to P1
+        let burst: { ref: string; operator_key: string }[] = [];
+        let burstGame = "";
+        if (row.kind === "incident") {
+          const said = `${title}\n${details}`.toLowerCase();
+          const { data: gs } = await db.from("support_games").select("name");
+          burstGame = ((gs ?? []).map((g) => String(g.name)).filter((n) => n.length > 3 && said.includes(n.toLowerCase())).sort((x, y) => y.length - x.length)[0]) ?? "";
+          if (burstGame) {
+            const { data: others } = await db.from("support_tickets").select("ref, operator_key, question, priority").eq("kind", "incident").neq("status", "closed").neq("operator_key", s.op).gte("created_at", new Date(Date.now() - 30 * 60000).toISOString());
+            burst = (others ?? []).filter((x) => String(x.question ?? "").toLowerCase().includes(burstGame.toLowerCase()));
+            if (burst.length) { row.priority = "P1"; row.internal = `${row.internal ?? ""} | Same game reported by ${burst.map((b) => b.operator_key).join(", ")} in the last 30 minutes: likely a wider outage.`; }
+          }
+        }
         if (!row.draft) row.draft = await proposeAnswer(row, detail, String(op.label));
         const tk = await openTicket(row, s.email, detail);
         await ticketPost(tk.ref, row, op.label);
+        if (burst.length) {
+          for (const b of burst) { await db.from("support_tickets").update({ priority: "P1", updated_at: new Date().toISOString() }).eq("ref", b.ref); await ticketRefresh(b.ref); }
+          const { data: me2 } = await db.from("support_tickets").select("*").eq("ref", tk.ref).maybeSingle();
+          if (me2) await threadPost(me2, `${await routeMention("incident")} :rotating_light: *Possible outage of ${burstGame}:* reported by ${[op.label, ...burst.map((b) => b.operator_key)].join(", ")} within 30 minutes (${[tk.ref, ...burst.map((b) => b.ref)].join(", ")}). All raised to P1.`, true);
+        }
         const { data: rr } = row.round_id ? await db.from("support_rounds_cache").select("game, brand, status, tx").eq("round_id", String(row.round_id)).maybeSingle() : { data: null };
         const mins = SLA_MIN[String(row.priority)];
         const when = !mins ? "here" : mins < 60 ? `here within ${mins} minutes` : mins < 1440 ? `here within ${mins / 60} hour${mins === 60 ? "" : "s"}` : "here by the next business day";

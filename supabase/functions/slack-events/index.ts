@@ -64,7 +64,7 @@ function ticketBlocks(ref: string, t: Record<string, unknown>, opLabel: string) 
   const btn = (text: string, action_id: string, style?: string) => ({ type: "button", text: { type: "plain_text", text }, action_id, value: ref, ...(style ? { style } : {}) });
   const actions: Record<string, unknown>[] = [];
   if (open && t.draft) actions.push(btn(/already credited by hand/i.test(String(t.internal ?? "")) ? "Approve, send and close" : ["win_refused", "settled_check", "auto_closed", "change", "incident"].includes(String(t.kind)) ? "Approve and send" : "Send proposed answer", "send_draft", "primary"));
-  if (open) actions.push(btn("Write answer", "write_answer", t.draft ? undefined : "primary"));
+  if (open) actions.push(btn(t.draft ? "Edit and send" : "Write answer", "write_answer", t.draft ? undefined : "primary"));
   if (open) actions.push(btn("Assign to me", "assign_me"));
   actions.push(open ? btn("Close", "close") : btn("Reopen", "reopen"));
   actions.push({ type: "button", text: { type: "plain_text", text: "Console" }, url: `${SITE}/console?t=${ref}`, action_id: "console" });
@@ -211,8 +211,22 @@ Deno.serve(async (req) => {
     }
     return ok();
   }
+  // Slash command /kerma: round checks and the queue, for the Kerma team in the support channel only. Answers are private (ephemeral).
+  const form = new URLSearchParams(raw);
+  if (form.get("command")) {
+    if (form.get("channel_id") !== (await setting("slack_channel"))) return ok({ response_type: "ephemeral", text: "Use /kerma in the Kerma support channel." });
+    const [sub, arg] = String(form.get("text") ?? "").trim().split(/\s+/);
+    const url = String(form.get("response_url") ?? "");
+    const call = async (payload: Record<string, unknown>) => {
+      const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/support-api`, { method: "POST", headers: { "Content-Type": "application/json", "x-cron-key": (await setting("cron_key")) ?? "" }, body: JSON.stringify(payload) }).then((x) => x.json()).catch(() => ({ text: "The support service did not answer." }));
+      await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ response_type: "ephemeral", text: String(r.text ?? r.error ?? "No answer.").slice(0, 3000) }) });
+    };
+    if (sub === "round") { later(call({ action: "team_round", round: arg ?? "" })); return ok({ response_type: "ephemeral", text: `Checking round ${(arg ?? "").slice(0, 8)}…` }); }
+    if (sub === "status") { later(call({ action: "digest", post: false })); return ok({ response_type: "ephemeral", text: "Getting the queue…" }); }
+    return ok({ response_type: "ephemeral", text: "*/kerma round <round ID>*: what happened in a round, its money steps and any request for it\n*/kerma status*: open requests, overdue, waiting for approval" });
+  }
   // Interactivity: buttons and the answer form arrive form encoded
-  const p = JSON.parse(new URLSearchParams(raw).get("payload") ?? "{}") as Record<string, unknown>;
+  const p = JSON.parse(form.get("payload") ?? "{}") as Record<string, unknown>;
   if (p.type === "block_actions") {
     const a = ((p.actions as Record<string, unknown>[]) ?? [])[0] ?? {};
     if (a.action_id === "console") return ok();
