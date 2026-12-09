@@ -418,8 +418,11 @@ function ticketBlocks(ref: string, t: Record<string, unknown>, opLabel: string) 
   const btn = (text: string, action_id: string, style?: string) => ({ type: "button", text: { type: "plain_text", text }, action_id, value: ref, ...(style ? { style } : {}) });
   const actions: Record<string, unknown>[] = [];
   const inChannel = t.channel === "slack" || t.channel === "telegram";
-  if (open && inChannel && t.source_url) actions.push({ type: "button", text: { type: "plain_text", text: "Answer in their channel" }, url: String(t.source_url), action_id: "open_source", style: "primary" });
-  if (open && inChannel) actions.push(btn("Mark answered", "mark_answered"));
+  const botPosts = inChannel && !!t.reply_in_channel;
+  if (open && botPosts && t.draft) actions.push(btn(CRITICAL.has(String(t.kind)) ? "Approve and post in their channel" : "Post in their channel", "send_draft", "primary"));
+  if (open && botPosts) actions.push(btn(t.draft ? "Edit and post" : "Write answer", "write_answer"));
+  if (open && inChannel && !botPosts && t.source_url) actions.push({ type: "button", text: { type: "plain_text", text: "Answer in their channel" }, url: String(t.source_url), action_id: "open_source", style: "primary" });
+  if (open && inChannel && !botPosts) actions.push(btn("Mark answered", "mark_answered"));
   if (open && !inChannel && t.draft) actions.push(btn(/already credited by hand/i.test(String(t.internal ?? "")) ? "Approve, send and close" : CRITICAL.has(String(t.kind)) ? "Approve and send" : "Send proposed answer", "send_draft", "primary"));
   if (open && !inChannel) actions.push(btn(t.draft ? "Edit and send" : "Write answer", "write_answer", t.draft ? undefined : "primary"));
   if (open) actions.push(btn("Assign to me", "assign_me"));
@@ -568,12 +571,39 @@ async function logIssue(op: Record<string, unknown>, caseId: number, text: strin
   await db.from("support_issues").insert({ operator_key: op.key, reported_on: new Date().toISOString().slice(0, 10), game, issue_type: type, rounds, source: "slack-live", source_url: url || null, case_id: caseId });
 }
 const KIND_TYPE: Record<string, string> = { win_refused: "Win not credited", paid: "Payout dispute", loss: "Payout dispute", failed: "Bet not taken", open_round: "Open round, win not in wallet yet", auto_closed: "Round auto closed at 0, no play", incident: "Game does not launch", change: "RTP or exposure setting", manual_check: "Payout dispute", question: "Other", faq_draft: "Other" };
+// An answer from the console or Slack for a channel question: posted by the bot in the thread of that question
+async function channelReply(t: Record<string, unknown>, text: string) {
+  const { data: c } = await db.from("support_channel_cases").select("channel, ts").eq("ticket_ref", String(t.ref)).maybeSingle();
+  const { data: op } = await db.from("support_operators").select("*").eq("key", String(t.operator_key)).maybeSingle();
+  if (!c || !op) return false;
+  const d = await postToOperator(op, String(c.channel), String(c.ts), text);
+  return !!d.ok;
+}
+// Is this message in an operator channel a support request, or announcements, scheduling, commercial talk, thanks?
+async function isRequest(text: string) {
+  const out = await claude(`You read one message from a casino operator's chat group with Kerma Games (a game supplier). Return ONLY JSON {"request": true or false}.
+"request" is true only when the operator reports a problem or asks Kerma to check, fix, change or explain something about the games, rounds, payouts, the integration, settings, access or the back office. Examples: a game does not load, a round or win question, an error, a rate limit, a setting that does not work, a change of RTP or limits, new credentials or whitelisting.
+It is false for greetings, thanks, scheduling calls, introductions, commercial or contract talk, promotions, release announcements, marketing, confirmations like "ok" or "done", and anything Kerma writes.`, text.slice(0, 2000), 60);
+  if (!out) return /(not|n't)\s+(load|work|open|launch)|error|fail|issue|problem|bug|stuck|black screen|round|payout|paid|rtp|limit|whitelist|429|timeout/i.test(text);
+  try { return JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1)).request === true; } catch { return false; }
+}
+const slaText = (p: string) => { const m = SLA_MIN[p]; return !m ? "shortly" : m < 60 ? `within ${m} minutes` : m < 1440 ? `within ${m / 60} hour${m === 60 ? "" : "s"}` : "by the next business day"; };
+// The one way the bot writes into an operator's Slack Connect channel: only when that operator allows it, only in the thread of their own question
+async function postToOperator(op: Record<string, unknown>, channel: string, threadTs: string, text: string) {
+  if (!op.bot_replies || !((op.slack_channels as string[]) ?? []).includes(channel)) return { ok: false, error: "not allowed" };
+  const token = (Deno.env.get("SUPPORT_SLACK_BOT_TOKEN") ?? "").trim();
+  const d = await fetch("https://slack.com/api/chat.postMessage", { method: "POST", headers: { "Content-Type": "application/json; charset=utf-8", Authorization: `Bearer ${token}` }, body: JSON.stringify({ channel, thread_ts: threadTs, text, unfurl_links: false }) }).then((r) => r.json()).catch((e) => ({ ok: false, error: String(e) }));
+  if (!d.ok) console.error("operator post", d.error);
+  return d;
+}
 async function channelQuestion(op: Record<string, unknown>, ev: Record<string, string>) {
   const ids = [...new Set((ev.text.match(new RegExp(UUID.source, "gi")) ?? []).map((x) => x.toLowerCase()))].slice(0, 6);
   // The round IDs stay (the team needs them); player IDs and every other ID are removed before anything is stored
   // An ID right after "round" is a round; right after "player", "user" or "customer" it is a player ID ("player says round X" is a round)
   const rounds = ids.filter((id) => { const i = ev.text.toLowerCase().indexOf(id); const before = ev.text.slice(Math.max(0, i - 24), i).toLowerCase(); return /round|ronda|runde|spin|bet/.test(before) || !/player|user|customer|jugador|spieler/.test(before); });
   const question = redact(ev.text, rounds);
+  // Only real support requests become tickets; announcements, scheduling, commercial talk and thanks are left alone
+  if (!rounds.length && !(await isRequest(question))) return { ok: true, skipped: "not a support request" };
   const { data: c, error } = await db.from("support_channel_cases").insert({ channel: ev.channel, ts: ev.ts, operator_key: op.key, asker_team: ev.team || null, question, round_ids: rounds, permalink: ev.permalink || null }).select("id").single();
   if (error) return { ok: true, skipped: "already seen" };
   await logIssue(op, c.id, question, rounds.length, ev.permalink || "");
@@ -615,16 +645,57 @@ async function channelQuestion(op: Record<string, unknown>, ev: Record<string, s
   // In their own channel nothing is closed automatically: a person posts the answer, even when it is proof
   t.status = "open";
   if (CRITICAL.has(String(t.kind))) t.internal = `${t.internal ?? ""} | Critical: post the answer only after approval.`;
+  const botTalks = src === "slack" && !!op.bot_replies;
+  t.reply_in_channel = botTalks;
+  // Missing details: the bot asks at once in their thread, so the operator is not waiting for nothing
+  const asks = botTalks && t.label === "Needs details from the operator" && !!draft;
+  if (asks) { t.status = "waiting_client"; }
   const tk = await openTicket(t, `${src}:${ev.user ?? "operator"}`, { text: question, via: src, permalink: ev.permalink || null });
   await db.from("support_channel_cases").update({ draft, ticket_ref: tk.ref }).eq("id", c.id);
+  if (botTalks) {
+    const msg = asks ? `Got it, this is request ${tk.ref}. ${draft}` : `Got it, this is request ${tk.ref}. The Kerma team checks it and answers here ${slaText(String(t.priority))}.`;
+    const d = await postToOperator(op, ev.channel, ev.ts, msg);
+    if (d.ok) {
+      const now = new Date().toISOString();
+      await db.from("support_ticket_events").insert({ ticket_id: tk.id, actor: "assistant", event: asks ? "reply" : "receipt", detail: { text: msg, via: "operator channel" } });
+      if (asks) { await db.from("support_tickets").update({ first_response_at: now, reply: msg, draft: null }).eq("id", tk.id); t.draft = null; }
+    }
+  }
   await ticketPost(tk.ref, t, String(op.label));
   return { ok: true, case: c.id, rounds: rounds.length, ticket: tk.ref };
+}
+// The operator adds something in the thread of their question: it goes onto the same ticket, and a round ID gets checked
+async function channelFollowUp(op: Record<string, unknown>, ev: Record<string, string>, c: Record<string, unknown>) {
+  if (!c.ticket_ref) return { ok: true, skipped: "operator follow up, no ticket" };
+  const { data: t } = await db.from("support_tickets").select("*").eq("ref", c.ticket_ref).maybeSingle();
+  if (!t) return { ok: true, skipped: "no ticket" };
+  const ids = [...new Set((ev.text.match(new RegExp(UUID.source, "gi")) ?? []).map((x) => x.toLowerCase()))].slice(0, 3);
+  const text = redact(ev.text, ids);
+  const now = new Date().toISOString();
+  const patch: Record<string, unknown> = { question: `${t.question ?? ""}\n[Follow up] ${text}`.slice(0, 4000), status: t.status === "closed" ? "open" : (t.status === "waiting_client" ? "open" : t.status), updated_at: now };
+  let note = "";
+  if (ids.length && !t.round_id) {
+    const { round, source } = await getRound(ids[0]);
+    if (round && ((op.wallets as string[]) ?? []).includes(round.wallet)) {
+      const v = await classify(round);
+      Object.assign(patch, { round_id: ids[0], kind: v.kind, priority: v.priority === "AUTO" ? "P4" : v.priority, label: v.label, owed: v.owed ?? null, currency: v.currency ?? null, internal: `${v.internal ?? ""}${CRITICAL.has(v.kind) ? " | Critical: post the answer only after approval." : ""}`, data_source: source, draft: v.reply.replace(/ I've opened a request for you\. Our team answers within [^.]+\./, "").replace(/ I'm closing this conversation[^.]*\./, ""), first_response_at: null });
+      const mins = SLA_MIN[String(patch.priority)];
+      if (mins) patch.first_response_due = new Date(Date.now() + mins * 60000).toISOString();
+      note = ` Round ${ids[0].slice(0, 8)}: ${v.label}.`;
+      if (t.reply_in_channel) await postToOperator(op, ev.channel, String(c.ts), `Thanks, I have round ${ids[0].slice(0, 8)}. The Kerma team checks it and answers here ${slaText(String(patch.priority))}.`);
+    }
+  }
+  await db.from("support_tickets").update(patch).eq("id", t.id);
+  await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: "operator in their channel", event: "followup", detail: { text, via: "operator channel" } });
+  await threadPost({ ...t, ...patch }, `:speech_balloon: ${op.label} added in their channel:${note}\n> ${text.slice(0, 600).replace(/\n/g, "\n> ")}`);
+  await ticketRefresh(String(t.ref));
+  return { ok: true, followup: t.ref };
 }
 async function channelAnswer(op: Record<string, unknown>, ev: Record<string, string>) {
   const { data: c } = await db.from("support_channel_cases").select("*").eq("channel", ev.channel).eq("ts", ev.thread_ts).maybeSingle();
   if (!c) return { ok: true, skipped: "no case" };
   // Only answers from the other side count: a reply from the asking operator's own team is a follow up, not an answer
-  if (c.asker_team && ev.team && c.asker_team === ev.team) return { ok: true, skipped: "operator follow up" };
+  if (c.asker_team && ev.team && c.asker_team === ev.team) return await channelFollowUp(op, ev, c);
   const answer = redact(ev.text, c.round_ids ?? []);
   await db.from("support_channel_cases").update({ answers: [...((c.answers as unknown[]) ?? []), { at: new Date().toISOString(), text: answer }], answered_at: c.answered_at ?? new Date().toISOString() }).eq("id", c.id);
   if (c.ticket_ref) {
@@ -1048,7 +1119,7 @@ Deno.serve(async (req) => {
       const me = await staff(req);
       if (!me) return json({ error: "Kerma team sign in needed." }, 401);
       if (a === "ops_list") {
-        const { data: ops } = await db.from("support_operators").select("key, label, wallets, examples, telegram_chats, created_at").order("label");
+        const { data: ops } = await db.from("support_operators").select("key, label, wallets, examples, telegram_chats, slack_channels, bot_replies, created_at").order("label");
         const { data: tgs } = await db.from("support_telegram_chats").select("chat_id, title, active, seen_at").order("seen_at", { ascending: false });
         const { data: users } = await db.from("support_users").select("email, operator_key, name, active, created_at").order("email");
         return json({ operators: ops ?? [], users: users ?? [], telegram: tgs ?? [], canEdit: me.role === "admin" });
@@ -1064,6 +1135,7 @@ Deno.serve(async (req) => {
         const examples = (rawEx as unknown[]).map((e) => (Array.isArray(e) ? e : [])).map((e) => e.length > 1 ? [String(e[0]).trim().slice(0, 40), e.slice(1).join("|").trim().slice(0, 300)] : []).filter((e) => e.length === 2 && e[0] && e[1]).slice(0, 8);
         const base: Record<string, unknown> = { key, label, wallets };
         if (o.examples !== undefined) base.examples = examples;
+        if (o.bot_replies !== undefined) base.bot_replies = o.bot_replies === true;
         if (o.telegram !== undefined) base.telegram_chats = String(o.telegram ?? "").split(",").map((x) => x.trim()).filter((x) => /^-?\d{5,20}$/.test(x)).slice(0, 10);
         const { error } = await db.from("support_operators").upsert(base, { onConflict: "key" });
         if (error) throw new Error(error.message);
@@ -1155,7 +1227,7 @@ Deno.serve(async (req) => {
         if (patch.assignee) await threadPost(t, `:bust_in_silhouette: Assigned to ${patch.assignee}`);
         if (patch.reply) {
           // A question from the operator's Slack channel is answered there by a person, never through the Support Center
-          const sent = t.channel === "slack" || t.channel === "telegram" ? true : await deliver(t, String(patch.reply), by);
+          const sent = t.channel === "slack" && t.reply_in_channel ? await channelReply(t, String(patch.reply)) : t.channel === "slack" || t.channel === "telegram" ? true : await deliver(t, String(patch.reply), by);
           await threadPost(t, `:white_check_mark: ${by} answered the operator in the console${sent ? " · emailed to " + t.user_email : ""}:\n> ${String(patch.reply).slice(0, 1500).replace(/\n/g, "\n> ")}`);
         }
         if (patch.status || patch.assignee || patch.reply) await ticketRefresh(t.ref);

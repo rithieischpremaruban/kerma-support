@@ -64,8 +64,11 @@ function ticketBlocks(ref: string, t: Record<string, unknown>, opLabel: string) 
   const btn = (text: string, action_id: string, style?: string) => ({ type: "button", text: { type: "plain_text", text }, action_id, value: ref, ...(style ? { style } : {}) });
   const actions: Record<string, unknown>[] = [];
   const inChannel = t.channel === "slack" || t.channel === "telegram";
-  if (open && inChannel && t.source_url) actions.push({ type: "button", text: { type: "plain_text", text: "Answer in their channel" }, url: String(t.source_url), action_id: "open_source", style: "primary" });
-  if (open && inChannel) actions.push(btn("Mark answered", "mark_answered"));
+  const botPosts = inChannel && !!t.reply_in_channel;
+  if (open && botPosts && t.draft) actions.push(btn(["win_refused", "settled_check", "auto_closed", "change", "incident"].includes(String(t.kind)) ? "Approve and post in their channel" : "Post in their channel", "send_draft", "primary"));
+  if (open && botPosts) actions.push(btn(t.draft ? "Edit and post" : "Write answer", "write_answer"));
+  if (open && inChannel && !botPosts && t.source_url) actions.push({ type: "button", text: { type: "plain_text", text: "Answer in their channel" }, url: String(t.source_url), action_id: "open_source", style: "primary" });
+  if (open && inChannel && !botPosts) actions.push(btn("Mark answered", "mark_answered"));
   if (open && !inChannel && t.draft) actions.push(btn(/already credited by hand/i.test(String(t.internal ?? "")) ? "Approve, send and close" : ["win_refused", "settled_check", "auto_closed", "change", "incident"].includes(String(t.kind)) ? "Approve and send" : "Send proposed answer", "send_draft", "primary"));
   if (open && !inChannel) actions.push(btn(t.draft ? "Edit and send" : "Write answer", "write_answer", t.draft ? undefined : "primary"));
   if (open) actions.push(btn("Assign to me", "assign_me"));
@@ -94,9 +97,25 @@ async function say(t: Record<string, unknown>, text: string, broadcast = false) 
   if (ch && t.slack_ts) await slack("chat.postMessage", { channel: ch, thread_ts: t.slack_ts, text, ...(broadcast ? { reply_broadcast: true } : {}) });
 }
 // The one way an answer reaches the operator from Slack: shows in their Support Center, same as a console answer
+// The bot posts into an operator channel only for a ticket from that channel, when the operator allows it, in the thread of the question
+async function postToOperatorThread(t: Record<string, unknown>, text: string) {
+  const { data: c } = await db.from("support_channel_cases").select("channel, ts").eq("ticket_ref", String(t.ref)).maybeSingle();
+  const { data: op } = await db.from("support_operators").select("bot_replies, slack_channels").eq("key", String(t.operator_key)).maybeSingle();
+  if (!c || !op?.bot_replies || !((op.slack_channels as string[]) ?? []).includes(String(c.channel))) return false;
+  const token = (Deno.env.get("SUPPORT_SLACK_BOT_TOKEN") ?? "").trim();
+  const d = await fetch("https://slack.com/api/chat.postMessage", { method: "POST", headers: { "Content-Type": "application/json; charset=utf-8", Authorization: `Bearer ${token}` }, body: JSON.stringify({ channel: c.channel, thread_ts: c.ts, text, unfurl_links: false }) }).then((r) => r.json()).catch(() => ({ ok: false }));
+  if (!d.ok) console.error("operator post", d.error);
+  return !!d.ok;
+}
 async function answer(t: Record<string, unknown>, text: string, by: string) {
   const now = new Date().toISOString();
   const id = Number(t.id);
+  if (t.channel === "slack" && t.reply_in_channel) {
+    if (!(await postToOperatorThread(t, text))) throw new Error("could not post in the operator channel");
+    await db.from("support_tickets").update({ reply: text.slice(0, 4000), draft: null, status: "waiting_client", updated_at: now, ...(t.first_response_at ? {} : { first_response_at: now }) }).eq("id", id);
+    await db.from("support_ticket_events").insert({ ticket_id: id, actor: by, event: "reply", detail: { text: text.slice(0, 4000), via: "operator channel" } });
+    return;
+  }
   await db.from("support_tickets").update({ reply: text.slice(0, 4000), draft: null, updated_at: now, ...(t.first_response_at ? {} : { first_response_at: now }) }).eq("id", id);
   await db.from("support_ticket_events").insert({ ticket_id: id, actor: by, event: "reply", detail: { text: text.slice(0, 4000), via: "slack" } });
   // Only general questions become knowledge; incidents, rounds and changes are one off answers
