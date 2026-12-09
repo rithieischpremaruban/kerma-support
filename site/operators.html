@@ -19,11 +19,11 @@
 </aside>
 <script>
 const $=KS.$,esc=KS.esc;
-let O=[],U=[],canEdit=false;
+let O=[],U=[],TG=[],canEdit=false;
 async function load(){
   const d=await KS.staffApi({action:"ops_list"});
   if(d.error){$("#ops").innerHTML='<div class="alert">'+esc(d.error)+"</div>";return;}
-  O=d.operators||[];U=d.users||[];canEdit=!!d.canEdit;$("#newop").hidden=!canEdit;$("#ro").hidden=canEdit;draw();
+  O=d.operators||[];U=d.users||[];TG=d.telegram||[];canEdit=!!d.canEdit;$("#newop").hidden=!canEdit;$("#ro").hidden=canEdit;draw();
 }
 function draw(){
   $("#ops").innerHTML=O.length?O.map(o=>{const us=U.filter(u=>u.operator_key===o.key);return '<button class="card" data-k="'+esc(o.key)+'" style="text-align:left;border:0;cursor:pointer;font:inherit"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h3>'+esc(o.label)+'</h3><span class="mono muted">'+esc(o.key)+'</span></div><p class="small">Wallets: '+esc((o.wallets||[]).join(", "))+'</p><p class="small" style="margin-top:8px">'+us.filter(u=>u.active).length+" people can open tickets"+(us.some(u=>!u.active)?" · "+us.filter(u=>!u.active).length+" switched off":"")+"</p></button>"}).join(""):'<div class="empty"><b>No operators yet</b>Add the first one.</div>';
@@ -38,13 +38,16 @@ function open(o){
   $("#pbody").innerHTML='<label class="lbl" for="okey">Key</label><input id="okey" class="inp mono" value="'+esc(o.key)+'" placeholder="e.g. gogoroyal"'+(isNew?dis:" disabled")+'>'+
    '<label class="lbl" for="olabel" style="margin-top:12px">Name</label><input id="olabel" class="inp" value="'+esc(o.label)+'" placeholder="e.g. GogoRoyal"'+dis+'>'+
    '<label class="lbl" for="owal" style="margin-top:12px">Wallets, comma separated, exactly as in the back office</label><input id="owal" class="inp mono" value="'+esc((o.wallets||[]).join(", "))+'" placeholder="e.g. gogoroyal"'+dis+'>'+
+   '<label class="lbl" for="otg" style="margin-top:12px">Telegram groups (IDs, comma separated)</label><input id="otg" class="inp mono" value="'+esc((o.telegram_chats||[]).join(", "))+'" placeholder="Add the Kerma Support bot to their group, then pick it below"'+dis+'>'+
+   (TG.filter(g=>g.active&&!(o.telegram_chats||[]).includes(g.chat_id)).length&&!dis?'<div class="small muted" style="margin-top:6px">Groups the bot was added to: '+TG.filter(g=>g.active&&!(o.telegram_chats||[]).includes(g.chat_id)).map(g=>'<button type="button" class="btn sm line tgadd" data-id="'+esc(g.chat_id)+'" style="margin:4px 4px 0 0">'+esc(g.title)+'</button>').join("")+'</div>':"")+
    (o.key==="demo"?'<h3 style="margin:24px 0 4px;font-size:15px">Demo scenarios</h3><p class="small muted" style="margin:0 0 10px">The buttons shown on the empty Support Center for the demo.</p><div id="oex">'+(o.examples||[]).map(e=>exRow(e[0],e[1],dis)).join("")+'</div>'+(canEdit?'<button class="btn sm line" id="oexadd" type="button" style="margin-top:8px">Add scenario</button>':""):"")+
    (canEdit?'<div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn dark" id="osave">'+(isNew?"Create operator":"Save operator")+"</button></div>":"")+
    (isNew?"":'<h3 style="margin:26px 0 10px;font-size:15px">People who may open tickets</h3><div class="list">'+(us.length?us.map(u=>'<div class="row" style="cursor:default"><span>'+KS.status(u.active?"open":"closed").replace(/>open</,">active<").replace(/>closed</,">off<")+'</span><span><div class="t1">'+esc(u.name||u.email)+'</div><div class="t2">'+esc(u.email)+"</div></span><span>"+(canEdit?'<button class="btn sm line" data-u="'+esc(u.email)+'" data-a="'+(u.active?"0":"1")+'">'+(u.active?"Switch off":"Switch on")+"</button>":"")+"</span></div>").join(""):'<div class="empty">Nobody yet.</div>')+"</div>"+
     (canEdit?'<div class="grid g2" style="gap:10px;margin-top:14px"><div><label class="lbl" for="uemail">Email</label><input id="uemail" class="inp" placeholder="support@operator.com"></div><div><label class="lbl" for="uname">Name</label><input id="uname" class="inp" placeholder="Optional"></div></div><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn line" id="uadd">Add person</button></div>':""));
+  document.querySelectorAll("#pbody .tgadd").forEach(b=>b.onclick=()=>{const i=$("#otg");const v=i.value.split(",").map(x=>x.trim()).filter(Boolean);if(!v.includes(b.dataset.id))v.push(b.dataset.id);i.value=v.join(", ");b.remove();});
   if(canEdit&&$("#oexadd")){$("#oexadd").onclick=()=>{$("#oex").insertAdjacentHTML("beforeend",exRow("","",""));wireEx();};wireEx();}
   if(canEdit){
-    $("#osave").onclick=async()=>{const b=$("#osave");b.disabled=true;const d=await KS.staffApi({action:"ops_save",operator:{key:$("#okey").value,label:$("#olabel").value,wallets:$("#owal").value,examples:exText()}});b.disabled=false;if(d.error){KS.toast(d.error);return;}KS.toast("Saved");await load();open(O.find(x=>x.key===d.key));};
+    $("#osave").onclick=async()=>{const b=$("#osave");b.disabled=true;const d=await KS.staffApi({action:"ops_save",operator:{key:$("#okey").value,label:$("#olabel").value,wallets:$("#owal").value,examples:exText(),telegram:$("#otg").value}});b.disabled=false;if(d.error){KS.toast(d.error);return;}KS.toast("Saved");await load();open(O.find(x=>x.key===d.key));};
     if(!isNew){
       $("#uadd").onclick=async()=>{const b=$("#uadd");b.disabled=true;const d=await KS.staffApi({action:"user_save",user:{email:$("#uemail").value,name:$("#uname").value,operator_key:o.key,active:true}});b.disabled=false;if(d.error){KS.toast(d.error);return;}KS.toast("Added");await load();open(O.find(x=>x.key===o.key));};
       document.querySelectorAll("#pbody [data-u]").forEach(b=>b.onclick=async()=>{const u=U.find(x=>x.email===b.dataset.u);const d=await KS.staffApi({action:"user_save",user:{email:u.email,name:u.name,operator_key:o.key,active:b.dataset.a==="1"}});if(d.error){KS.toast(d.error);return;}KS.toast("Saved");await load();open(O.find(x=>x.key===o.key));});

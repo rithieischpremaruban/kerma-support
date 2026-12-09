@@ -53,7 +53,7 @@ function ticketText(ref: string, t: Record<string, unknown>, opLabel: string) {
   const icon = p === "P1" ? ":red_circle:" : p === "P2" ? ":large_orange_circle:" : p === "P3" ? ":large_blue_circle:" : ":white_check_mark:";
   return [
     `${icon} *${p === "AUTO" ? "Answered by assistant" : p}* · ${ref} · ${t.label}${t.status === "closed" ? " · *closed*" : ""}`,
-    t.channel === "slack" ? `Operator: ${opLabel} · asked in their Slack channel${t.source_url ? ` (<${t.source_url}|message>)` : ""}` : `Operator: ${opLabel} · ${t.user_email}`,
+    t.channel === "slack" || t.channel === "telegram" ? `Operator: ${opLabel} · asked in their ${t.channel === "telegram" ? "Telegram group" : "Slack channel"}${t.source_url ? ` (<${t.source_url}|message>)` : ""}` : `Operator: ${opLabel} · ${t.user_email}`,
     t.round_id ? `Round \`${String(t.round_id).slice(0, 8)}\` · status ${t.status}${t.owed ? ` · owed ${num(Number(t.owed))} ${t.currency}` : ""}` : `No round ID · ${t.status}`,
     t.internal ? `Why: ${t.internal}` : "",
     ["win_refused", "settled_check", "auto_closed", "change", "incident"].includes(String(t.kind)) && t.status !== "closed" ? ":lock: *Critical: nothing goes to the operator until someone here approves the answer.*" : "",
@@ -63,7 +63,7 @@ function ticketBlocks(ref: string, t: Record<string, unknown>, opLabel: string) 
   const open = t.status !== "closed";
   const btn = (text: string, action_id: string, style?: string) => ({ type: "button", text: { type: "plain_text", text }, action_id, value: ref, ...(style ? { style } : {}) });
   const actions: Record<string, unknown>[] = [];
-  const inChannel = t.channel === "slack";
+  const inChannel = t.channel === "slack" || t.channel === "telegram";
   if (open && inChannel && t.source_url) actions.push({ type: "button", text: { type: "plain_text", text: "Answer in their channel" }, url: String(t.source_url), action_id: "open_source", style: "primary" });
   if (open && inChannel) actions.push(btn("Mark answered", "mark_answered"));
   if (open && !inChannel && t.draft) actions.push(btn(/already credited by hand/i.test(String(t.internal ?? "")) ? "Approve, send and close" : ["win_refused", "settled_check", "auto_closed", "change", "incident"].includes(String(t.kind)) ? "Approve and send" : "Send proposed answer", "send_draft", "primary"));
@@ -74,7 +74,7 @@ function ticketBlocks(ref: string, t: Record<string, unknown>, opLabel: string) 
   return [
     { type: "section", text: { type: "mrkdwn", text: ticketText(ref, t, opLabel).slice(0, 2900) } },
     ...(t.question ? [{ type: "context", elements: [{ type: "mrkdwn", text: ("*Operator:* " + String(t.question)).slice(0, 2900) }] }] : []),
-    ...(t.draft ? [{ type: "section", text: { type: "mrkdwn", text: ((t.channel === "slack" ? "*Proposed answer, check it and post it in their channel:*\n" : "*Proposed answer:*\n") + String(t.draft)).slice(0, 2900) } }] : []),
+    ...(t.draft ? [{ type: "section", text: { type: "mrkdwn", text: ((t.channel === "slack" || t.channel === "telegram" ? `*Proposed answer, check it and post it in their ${t.channel === "telegram" ? "Telegram group" : "channel"}:*\n` : "*Proposed answer:*\n") + String(t.draft)).slice(0, 2900) } }] : []),
     ...(t.assignee ? [{ type: "context", elements: [{ type: "mrkdwn", text: `Assigned to ${t.assignee}` }] }] : []),
     { type: "actions", elements: actions },
     { type: "context", elements: [{ type: "mrkdwn", text: "Reply in this thread to talk to the team. Replies stay internal until you press *Send to operator*." }] },

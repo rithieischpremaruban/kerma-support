@@ -417,7 +417,7 @@ function ticketBlocks(ref: string, t: Record<string, unknown>, opLabel: string) 
   const open = t.status !== "closed";
   const btn = (text: string, action_id: string, style?: string) => ({ type: "button", text: { type: "plain_text", text }, action_id, value: ref, ...(style ? { style } : {}) });
   const actions: Record<string, unknown>[] = [];
-  const inChannel = t.channel === "slack";
+  const inChannel = t.channel === "slack" || t.channel === "telegram";
   if (open && inChannel && t.source_url) actions.push({ type: "button", text: { type: "plain_text", text: "Answer in their channel" }, url: String(t.source_url), action_id: "open_source", style: "primary" });
   if (open && inChannel) actions.push(btn("Mark answered", "mark_answered"));
   if (open && !inChannel && t.draft) actions.push(btn(/already credited by hand/i.test(String(t.internal ?? "")) ? "Approve, send and close" : CRITICAL.has(String(t.kind)) ? "Approve and send" : "Send proposed answer", "send_draft", "primary"));
@@ -428,7 +428,7 @@ function ticketBlocks(ref: string, t: Record<string, unknown>, opLabel: string) 
   return [
     { type: "section", text: { type: "mrkdwn", text: ticketText(ref, t, opLabel).split("\n").filter((l) => !l.includes("Open in the support console")).join("\n").slice(0, 2900) } },
     ...(t.question ? [{ type: "context", elements: [{ type: "mrkdwn", text: ("*Operator:* " + String(t.question)).slice(0, 2900) }] }] : []),
-    ...(t.draft ? [{ type: "section", text: { type: "mrkdwn", text: ((t.channel === "slack" ? "*Proposed answer, check it and post it in their channel:*\n" : "*Proposed answer:*\n") + String(t.draft)).slice(0, 2900) } }] : []),
+    ...(t.draft ? [{ type: "section", text: { type: "mrkdwn", text: ((t.channel === "slack" || t.channel === "telegram" ? `*Proposed answer, check it and post it in their ${t.channel === "telegram" ? "Telegram group" : "channel"}:*\n` : "*Proposed answer:*\n") + String(t.draft)).slice(0, 2900) } }] : []),
     ...(t.assignee ? [{ type: "context", elements: [{ type: "mrkdwn", text: `Assigned to ${t.assignee}` }] }] : []),
     { type: "actions", elements: actions },
     { type: "context", elements: [{ type: "mrkdwn", text: "Reply in this thread to talk to the team. Replies stay internal until you press *Send to operator*." }] },
@@ -463,7 +463,7 @@ function ticketText(ref: string, t: Record<string, unknown>, opLabel: string) {
   const icon = p === "P1" ? ":red_circle:" : p === "P2" ? ":large_orange_circle:" : p === "P3" ? ":large_blue_circle:" : ":white_check_mark:";
   return [
     `${icon} *${p === "AUTO" ? "Answered by assistant" : p}* · ${ref} · ${t.label}`,
-    t.channel === "slack" ? `Operator: ${opLabel} · asked in their Slack channel${t.source_url ? ` (<${t.source_url}|message>)` : ""}` : `Operator: ${opLabel} · ${t.user_email}`,
+    t.channel === "slack" || t.channel === "telegram" ? `Operator: ${opLabel} · asked in their ${t.channel === "telegram" ? "Telegram group" : "Slack channel"}${t.source_url ? ` (<${t.source_url}|message>)` : ""}` : `Operator: ${opLabel} · ${t.user_email}`,
     t.round_id ? `Round \`${String(t.round_id).slice(0, 8)}\` · status ${t.status}${t.owed ? ` · owed ${num(Number(t.owed))} ${t.currency}` : ""}` : `No round ID yet · ${t.status}`,
     t.internal ? `Why: ${t.internal}` : "",
     p === "P2" || p === "P1" ? "Needs a person. Shadow mode: the operator has only seen the assistant's reply." : "",
@@ -610,11 +610,12 @@ async function channelQuestion(op: Record<string, unknown>, ev: Record<string, s
   if (!rounds.length && ["incident", "change"].includes(String(row.kind)) || (!rounds.length && row.label === "Request for the team")) {
     draft = (await proposeAnswer({ ...row, question, reply: "" }, { text: question }, String(op.label))) ?? draft;
   }
-  const t: Record<string, unknown> = { operator_key: op.key, user_email: `slack channel ${ev.channel}`, channel: "slack", status: "open", question, reply: null, draft: draft || null, source_url: ev.permalink || null, data_source: "operator channel", ...row };
+  const src = ev.src === "telegram" ? "telegram" : "slack";
+  const t: Record<string, unknown> = { operator_key: op.key, user_email: `${src} ${ev.channel}`, channel: src, status: "open", question, reply: null, draft: draft || null, source_url: ev.permalink || null, data_source: "operator channel", ...row };
   // In their own channel nothing is closed automatically: a person posts the answer, even when it is proof
   t.status = "open";
   if (CRITICAL.has(String(t.kind))) t.internal = `${t.internal ?? ""} | Critical: post the answer only after approval.`;
-  const tk = await openTicket(t, `slack:${ev.user ?? "operator"}`, { text: question, via: "slack", permalink: ev.permalink || null });
+  const tk = await openTicket(t, `${src}:${ev.user ?? "operator"}`, { text: question, via: src, permalink: ev.permalink || null });
   await db.from("support_channel_cases").update({ draft, ticket_ref: tk.ref }).eq("id", c.id);
   await ticketPost(tk.ref, t, String(op.label));
   return { ok: true, case: c.id, rounds: rounds.length, ticket: tk.ref };
@@ -632,7 +633,7 @@ async function channelAnswer(op: Record<string, unknown>, ev: Record<string, str
       const now = new Date().toISOString();
       await db.from("support_tickets").update({ first_response_at: now, reply: answer.slice(0, 4000), draft: null, status: "waiting_client", updated_at: now }).eq("id", t.id);
       await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: "kerma in operator channel", event: "reply", detail: { text: answer.slice(0, 4000), via: "operator channel", permalink: ev.permalink || null } });
-      await threadPost(t, `:white_check_mark: Answered in the operator's channel${ev.permalink ? ` (<${ev.permalink}|message>)` : ""}. Waiting for the operator now.`);
+      await threadPost(t, `:white_check_mark: Answered in the operator's ${t.channel === "telegram" ? "Telegram group" : "channel"}${ev.permalink ? ` (<${ev.permalink}|message>)` : ""}. Waiting for the operator now.`);
       await ticketRefresh(t.ref);
     }
   }
@@ -689,9 +690,36 @@ Deno.serve(async (req) => {
       const k = await setting("cron_key");
       if (!k || req.headers.get("x-cron-key") !== k) return json({ error: "Not allowed." }, 401);
       const ev = Object.fromEntries(Object.entries((body.event ?? {}) as Record<string, unknown>).map(([x, y]) => [x, String(y ?? "")])) as Record<string, string>;
-      const { data: op } = await db.from("support_operators").select("*").contains("slack_channels", [ev.channel]).maybeSingle();
+      const tg = body.source === "telegram";
+      ev.src = tg ? "telegram" : "slack";
+      const { data: op } = tg
+        ? await db.from("support_operators").select("*").contains("telegram_chats", [ev.channel.replace(/^tg:/, "")]).maybeSingle()
+        : await db.from("support_operators").select("*").contains("slack_channels", [ev.channel]).maybeSingle();
       if (!op || !ev.text?.trim()) return json({ ok: true, skipped: "not watched" });
+      // A Kerma person writing in the group without replying to a question is not a new request
+      if (tg && ev.team === "kerma" && !(ev.thread_ts && ev.thread_ts !== ev.ts)) return json({ ok: true, skipped: "kerma message" });
       return json(ev.thread_ts && ev.thread_ts !== ev.ts ? await channelAnswer(op, ev) : await channelQuestion(op, ev));
+    }
+    if (a === "telegram_group" || a === "telegram_setup") {
+      const k = await setting("cron_key");
+      if (!k || req.headers.get("x-cron-key") !== k) return json({ error: "Not allowed." }, 401);
+      if (a === "telegram_group") {
+        const id = String(body.chat_id ?? "");
+        const { data: known } = await db.from("support_telegram_chats").select("chat_id").eq("chat_id", id).maybeSingle();
+        await db.from("support_telegram_chats").upsert({ chat_id: id, title: String(body.title ?? "").slice(0, 120), kind: String(body.kind ?? ""), active: body.active !== false, seen_at: new Date().toISOString() });
+        const { data: owner } = await db.from("support_operators").select("label").contains("telegram_chats", [id]).maybeSingle();
+        if (!known || body.active === false) await slack(body.active === false ? `:wave: Kerma Support bot was removed from the Telegram group *${body.title}*.` : `:telegram: Kerma Support bot was added to the Telegram group *${body.title}* (${id}).${owner ? ` It belongs to ${owner.label}.` : ` Assign it to an operator on the <${SITE}/operators|Operators page>, until then its messages are ignored.`}`);
+        return json({ ok: true });
+      }
+      // Points Telegram at our webhook with a secret only Telegram and we know. The bot token never leaves the server.
+      const token = (Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "").trim();
+      if (!token) return json({ error: "TELEGRAM_BOT_TOKEN is not set in Supabase secrets." }, 400);
+      let sec = await setting("telegram_webhook_secret");
+      if (!sec) { sec = b64(crypto.getRandomValues(new Uint8Array(24))).replace(/[^A-Za-z0-9]/g, ""); await db.from("support_settings").upsert({ key: "telegram_webhook_secret", value: sec }); }
+      const url = `${Deno.env.get("SUPABASE_URL")}/functions/v1/telegram-webhook`;
+      const set = await fetch(`https://api.telegram.org/bot${token}/setWebhook`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, secret_token: sec, allowed_updates: ["message", "edited_message", "my_chat_member"], drop_pending_updates: true }) }).then((r) => r.json()).catch((e) => ({ ok: false, description: String(e) }));
+      const me = await fetch(`https://api.telegram.org/bot${token}/getMe`).then((r) => r.json()).catch(() => ({}));
+      return json({ ok: !!set.ok, webhook: set.description ?? null, bot: me?.result?.username ?? null });
     }
     if (a === "games_sync") {
       const k = await setting("cron_key");
@@ -766,7 +794,7 @@ Deno.serve(async (req) => {
         return json({ round_id: cands[0]?.round_id ?? null });
       }
       if (a === "mytickets") {
-        const { data } = await db.from("support_tickets").select("id, ref, round_id, priority, status, label, question, created_at, updated_at, first_response_due").eq("operator_key", s.op).neq("channel", "slack").order("created_at", { ascending: false }).limit(50);
+        const { data } = await db.from("support_tickets").select("id, ref, round_id, priority, status, label, question, created_at, updated_at, first_response_due").eq("operator_key", s.op).not("channel", "in", "(slack,telegram)").order("created_at", { ascending: false }).limit(50);
         const ids = (data ?? []).map((t) => t.id);
         const { data: cev } = ids.length ? await db.from("support_ticket_events").select("ticket_id, detail").in("ticket_id", ids).eq("event", "created") : { data: [] };
         const asked = new Map((cev ?? []).map((e) => { const d = (e.detail ?? {}) as { text?: string; title?: string }; return [e.ticket_id, String(d.title || String(d.text ?? "").split("\n")[0] || "")]; }));
@@ -1020,9 +1048,10 @@ Deno.serve(async (req) => {
       const me = await staff(req);
       if (!me) return json({ error: "Kerma team sign in needed." }, 401);
       if (a === "ops_list") {
-        const { data: ops } = await db.from("support_operators").select("key, label, wallets, examples, created_at").order("label");
+        const { data: ops } = await db.from("support_operators").select("key, label, wallets, examples, telegram_chats, created_at").order("label");
+        const { data: tgs } = await db.from("support_telegram_chats").select("chat_id, title, active, seen_at").order("seen_at", { ascending: false });
         const { data: users } = await db.from("support_users").select("email, operator_key, name, active, created_at").order("email");
-        return json({ operators: ops ?? [], users: users ?? [], canEdit: me.role === "admin" });
+        return json({ operators: ops ?? [], users: users ?? [], telegram: tgs ?? [], canEdit: me.role === "admin" });
       }
       if (me.role !== "admin") return json({ error: "Only Kerma admins can change operators." }, 403);
       if (a === "ops_save") {
@@ -1033,7 +1062,10 @@ Deno.serve(async (req) => {
         if (!key || !label || !wallets.length) return json({ error: "Key, name and at least one wallet are needed." }, 400);
         const rawEx = Array.isArray(o.examples) ? o.examples : String(o.examples ?? "").split("\n").map((l) => l.split("|"));
         const examples = (rawEx as unknown[]).map((e) => (Array.isArray(e) ? e : [])).map((e) => e.length > 1 ? [String(e[0]).trim().slice(0, 40), e.slice(1).join("|").trim().slice(0, 300)] : []).filter((e) => e.length === 2 && e[0] && e[1]).slice(0, 8);
-        const { error } = await db.from("support_operators").upsert(o.examples === undefined ? { key, label, wallets } : { key, label, wallets, examples }, { onConflict: "key" });
+        const base: Record<string, unknown> = { key, label, wallets };
+        if (o.examples !== undefined) base.examples = examples;
+        if (o.telegram !== undefined) base.telegram_chats = String(o.telegram ?? "").split(",").map((x) => x.trim()).filter((x) => /^-?\d{5,20}$/.test(x)).slice(0, 10);
+        const { error } = await db.from("support_operators").upsert(base, { onConflict: "key" });
         if (error) throw new Error(error.message);
         await slack(`:office: Operator ${label} (${key}) saved by ${me.name} · wallets: ${wallets.join(", ")}`);
         return json({ ok: true, key });
@@ -1123,7 +1155,7 @@ Deno.serve(async (req) => {
         if (patch.assignee) await threadPost(t, `:bust_in_silhouette: Assigned to ${patch.assignee}`);
         if (patch.reply) {
           // A question from the operator's Slack channel is answered there by a person, never through the Support Center
-          const sent = t.channel === "slack" ? true : await deliver(t, String(patch.reply), by);
+          const sent = t.channel === "slack" || t.channel === "telegram" ? true : await deliver(t, String(patch.reply), by);
           await threadPost(t, `:white_check_mark: ${by} answered the operator in the console${sent ? " · emailed to " + t.user_email : ""}:\n> ${String(patch.reply).slice(0, 1500).replace(/\n/g, "\n> ")}`);
         }
         if (patch.status || patch.assignee || patch.reply) await ticketRefresh(t.ref);
