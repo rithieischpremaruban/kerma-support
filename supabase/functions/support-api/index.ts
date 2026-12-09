@@ -349,12 +349,47 @@ async function slackApi(method: string, body: Record<string, unknown>) {
     return d;
   } catch (e) { console.error("slack " + method, e instanceof Error ? e.message : e); return { ok: false } as Record<string, unknown>; }
 }
+// Questions asked in the request preview, so the team can act without asking back. At most three, mostly one click.
+const INTAKE: Record<string, unknown[]> = {
+  incident: [
+    { id: "affected", q: "Who is affected?", options: ["One player", "Several players", "All players"], required: true },
+    { id: "since", q: "Since when?", options: ["Just now", "Within the last hour", "Longer than an hour"], required: true },
+    { id: "error", q: "Error message the player sees (optional)", text: true },
+  ],
+  change: [
+    { id: "brand", q: "Brand ID, or leave empty for all brands", text: true },
+    { id: "when", q: "When do you need it?", options: ["Today", "This week", "No rush"], required: true },
+  ],
+  round_search: [
+    { id: "player", q: "Player ID", text: true, required: true },
+    { id: "time", q: "Time of the round in UTC, roughly", text: true, required: true },
+  ],
+};
+// Money, settings and outages: nothing reaches the operator before a person at Kerma approves the answer
+const CRITICAL = new Set(["win_refused", "settled_check", "auto_closed", "change", "incident"]);
+// The answer the assistant proposes for a ticket; a person sends it with one click in Slack or the console
+async function proposeAnswer(t: Record<string, unknown>, detail: Record<string, unknown>, opLabel: string) {
+  const facts = [
+    `Request: ${t.label} (${t.kind}, ${t.priority})`,
+    t.round_id ? `Round: ${t.round_id}` : "",
+    t.owed ? `Amount owed to the player: ${t.owed} ${t.currency}` : "",
+    `What the assistant already told the operator: ${String(t.reply ?? "").slice(0, 1200)}`,
+    `Internal note: ${t.internal ?? ""}`,
+    `Operator's request: ${String(detail.text ?? t.question ?? "").slice(0, 1500)}`,
+  ].filter(Boolean).join("\n");
+  const out = await claude(`You draft the answer a Kerma Games support colleague will send to an operator (${opLabel}). A person reviews and approves it before it is sent.
+Write 2 to 5 short sentences in English, plain and factual, addressed to the operator. Say what Kerma found and what happens next.
+Never promise money, a credit, a refund, a configuration change or a date as already done: write it as the proposed next step ("we propose", "we will apply it once confirmed"). For a win the operator wallet refused, propose that the operator credits the amount to the player manually, unless the operator said they already did, then confirm nothing more is owed. For a configuration change, restate exactly what will be changed and ask the operator to confirm. For an outage, say an engineer is checking and when the next update comes.
+No greeting line, no sign off, no placeholders in brackets.`, facts, 400);
+  return out ? out.trim().slice(0, 1500) : null;
+}
+
 // The ticket's parent message in the support channel: summary, proposed answer and buttons. Team replies go in its thread.
 function ticketBlocks(ref: string, t: Record<string, unknown>, opLabel: string) {
   const open = t.status !== "closed";
   const btn = (text: string, action_id: string, style?: string) => ({ type: "button", text: { type: "plain_text", text }, action_id, value: ref, ...(style ? { style } : {}) });
   const actions: Record<string, unknown>[] = [];
-  if (open && t.draft) actions.push(btn("Send proposed answer", "send_draft", "primary"));
+  if (open && t.draft) actions.push(btn(CRITICAL.has(String(t.kind)) ? "Approve and send" : "Send proposed answer", "send_draft", "primary"));
   if (open) actions.push(btn("Write answer", "write_answer", t.draft ? undefined : "primary"));
   if (open) actions.push(btn("Assign to me", "assign_me"));
   actions.push(open ? btn("Close", "close") : btn("Reopen", "reopen"));
@@ -397,6 +432,7 @@ function ticketText(ref: string, t: Record<string, unknown>, opLabel: string) {
     t.round_id ? `Round \`${String(t.round_id).slice(0, 8)}\` · status ${t.status}${t.owed ? ` · owed ${num(Number(t.owed))} ${t.currency}` : ""}` : `No round ID yet · ${t.status}`,
     t.internal ? `Why: ${t.internal}` : "",
     p === "P2" || p === "P1" ? "Needs a person. Shadow mode: the operator has only seen the assistant's reply." : "",
+    CRITICAL.has(String(t.kind)) && t.status !== "closed" ? ":lock: *Critical: nothing goes to the operator until someone here approves the answer.*" : "",
     `<${SITE}/console?t=${ref}|Open in the support console>`,
   ].filter(Boolean).join("\n");
 }
@@ -685,7 +721,14 @@ Deno.serve(async (req) => {
         const details = String(body.details ?? "").trim().slice(0, 2000);
         const row: Record<string, unknown> = { ...p.row, user_email: s.email };
         if ("question" in row && details) row.question = details;
-        const detail = { ...(p.detail ?? {}), text: details || String(p.detail?.text ?? ""), title: title || null, confirmed: true };
+        // Answers to the preview questions decide the priority, not the assistant's guess
+        const ans = (body.answers && typeof body.answers === "object" ? body.answers : {}) as Record<string, string>;
+        if (row.kind === "incident") row.priority = ans.affected === "All players" ? "P1" : ans.affected === "One player" ? "P3" : "P2";
+        if (row.kind === "change") row.priority = ans.when === "Today" ? "P3" : "P4";
+        if (ans.credited === "Yes, already credited") row.internal = `${row.internal ?? ""} | Operator says the player was already credited by hand: nothing more owed, close after a check.`;
+        if (CRITICAL.has(String(row.kind))) row.internal = `${row.internal ?? ""} | Critical: answer only after approval.`;
+        const detail = { ...(p.detail ?? {}), text: details || String(p.detail?.text ?? ""), title: title || null, confirmed: true, answers: ans };
+        if (!row.draft) row.draft = await proposeAnswer(row, detail, String(op.label));
         const tk = await openTicket(row, s.email, detail);
         await ticketPost(tk.ref, row, op.label);
         const { data: rr } = row.round_id ? await db.from("support_rounds_cache").select("game, brand, status, tx").eq("round_id", String(row.round_id)).maybeSingle() : { data: null };
@@ -768,7 +811,7 @@ Deno.serve(async (req) => {
         const reply = await say(k.reply, lang);
         const row = { operator_key: s.op, user_email: s.email, kind: k.kind, priority: k.priority, status: "open", label: k.label, reply, draft: answerDraft, question: d.details || text, internal: k.internal + (lang && lang !== "en" ? ` | Language: ${lang}` : ""), data_source: "operator report" };
         const asked = [...history.filter((x) => x.who === "me" && !String(x.text).startsWith("[Sent request]")).slice(-6).map((x) => x.text), text].join("\n");
-        if (askFirst(row)) return preview(row, { text: d.details || text, lang, title: d.title, asked }, plan.reply || PREP.trim(), {}, d, !!plan.reply);
+        if (askFirst(row)) return preview(row, { text: d.details || text, lang, title: d.title, asked }, plan.reply || PREP.trim(), {}, d, !!plan.reply, INTAKE[d.kind] ?? []);
         const tk = await open(row, { text, lang });
         await note(tk.ref, row);
         return done({ lang, ticket: tk.ref, priority: row.priority, status: row.status, label: row.label, reply, kind: d.kind, ...(dry ? { draft: answerDraft, title: d.title } : {}) });

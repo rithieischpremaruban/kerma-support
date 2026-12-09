@@ -346,14 +346,14 @@ function previewCard(host,d){
       '<div class="pv-a"><button class="go" type="button">Send request</button><button class="sec" type="button">'+(editing?"Done editing":"Edit")+'</button><button class="txt" type="button">Discard</button></div>';
     const [go,ed,no]=c.querySelectorAll(".pv-a button");
     c.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{ans[b.dataset.q]=b.dataset.v;b.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-checked",x===b));go.disabled=!ready();});
-    c.querySelectorAll("input[data-q]").forEach(i=>i.oninput=()=>{ans[i.dataset.q]=i.value.trim();});
+    c.querySelectorAll("input[data-q]").forEach(i=>i.oninput=()=>{ans[i.dataset.q]=i.value.trim();go.disabled=!ready();});
     go.disabled=!ready();
     const grab=()=>{if(editing){title=c.querySelector("#pvt").value.trim()||title;details=c.querySelector("#pvd").value.trim()||details;}};
     ed.onclick=()=>{grab();editing=!editing;paint();if(editing)c.querySelector("#pvt").focus();};
     no.onclick=()=>{c.classList.add("gone");c.querySelector(".pv-a").remove();c.querySelector(".pv-f")?.remove();c.querySelector(".pv-h span").textContent="Discarded";bot(esc("Okay, nothing was sent. Tell me if there's anything else."));};
     go.onclick=async()=>{
       grab();go.disabled=true;go.textContent="Sending…";
-      details=withAnswers();const r=await KS.api({action:"confirm",token:S.token,draft:d.draft,title,details,conv});
+      details=withAnswers();const r=await KS.api({action:"confirm",token:S.token,draft:d.draft,title,details,conv,answers:ans});
       if(r._status===401){expire();return;}
       if(r.error){go.disabled=false;go.textContent="Send request";bot(esc(r.error));return;}
       editing=false;c.classList.add("sent");paint();c.classList.add("sent");c.querySelector(".pv-a").remove();c.querySelector(".pv-h span").textContent="Sent · "+r.ticket;

@@ -56,13 +56,14 @@ function ticketText(ref: string, t: Record<string, unknown>, opLabel: string) {
     `Operator: ${opLabel} · ${t.user_email}`,
     t.round_id ? `Round \`${String(t.round_id).slice(0, 8)}\` · status ${t.status}${t.owed ? ` · owed ${num(Number(t.owed))} ${t.currency}` : ""}` : `No round ID · ${t.status}`,
     t.internal ? `Why: ${t.internal}` : "",
+    ["win_refused", "settled_check", "auto_closed", "change", "incident"].includes(String(t.kind)) && t.status !== "closed" ? ":lock: *Critical: nothing goes to the operator until someone here approves the answer.*" : "",
   ].filter(Boolean).join("\n");
 }
 function ticketBlocks(ref: string, t: Record<string, unknown>, opLabel: string) {
   const open = t.status !== "closed";
   const btn = (text: string, action_id: string, style?: string) => ({ type: "button", text: { type: "plain_text", text }, action_id, value: ref, ...(style ? { style } : {}) });
   const actions: Record<string, unknown>[] = [];
-  if (open && t.draft) actions.push(btn("Send proposed answer", "send_draft", "primary"));
+  if (open && t.draft) actions.push(btn(["win_refused", "settled_check", "auto_closed", "change", "incident"].includes(String(t.kind)) ? "Approve and send" : "Send proposed answer", "send_draft", "primary"));
   if (open) actions.push(btn("Write answer", "write_answer", t.draft ? undefined : "primary"));
   if (open) actions.push(btn("Assign to me", "assign_me"));
   actions.push(open ? btn("Close", "close") : btn("Reopen", "reopen"));
