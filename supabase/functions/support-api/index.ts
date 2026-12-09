@@ -392,7 +392,7 @@ async function proposeAnswer(t: Record<string, unknown>, detail: Record<string, 
   ].filter(Boolean).join("\n");
   const out = await claude(`You draft the answer a Kerma Games support colleague will send to an operator (${opLabel}). A person reviews and approves it before it is sent.
 Write 2 to 5 short sentences in English, plain and factual, addressed to the operator. Say what Kerma found and what happens next.
-Never promise money, a credit, a refund, a configuration change or a date as already done: write it as the proposed next step ("we propose", "we will apply it once confirmed"). For a win the operator wallet refused, propose that the operator credits the amount to the player manually, unless the operator said they already did, then confirm nothing more is owed. For a configuration change, restate exactly what will be changed and ask the operator to confirm. For an outage, say an engineer is checking and when the next update comes.
+Never promise money, a credit, a refund, a configuration change or a date as already done: write it as the proposed next step ("we propose", "we will apply it once confirmed"). For a win the operator wallet refused, propose that the operator credits the amount to the player manually, unless the operator said they already did: then confirm nothing more is owed and that the request is closed. For a configuration change, restate exactly what will be changed and ask the operator to confirm. For an outage, say an engineer is checking and when the next update comes.
 No greeting line, no sign off, no placeholders in brackets. At most 5 sentences.`, facts, 700);
   if (!out) return null;
   const t2 = out.trim().slice(0, 1500);
@@ -405,7 +405,7 @@ function ticketBlocks(ref: string, t: Record<string, unknown>, opLabel: string) 
   const open = t.status !== "closed";
   const btn = (text: string, action_id: string, style?: string) => ({ type: "button", text: { type: "plain_text", text }, action_id, value: ref, ...(style ? { style } : {}) });
   const actions: Record<string, unknown>[] = [];
-  if (open && t.draft) actions.push(btn(CRITICAL.has(String(t.kind)) ? "Approve and send" : "Send proposed answer", "send_draft", "primary"));
+  if (open && t.draft) actions.push(btn(/already credited by hand/i.test(String(t.internal ?? "")) ? "Approve, send and close" : CRITICAL.has(String(t.kind)) ? "Approve and send" : "Send proposed answer", "send_draft", "primary"));
   if (open) actions.push(btn("Write answer", "write_answer", t.draft ? undefined : "primary"));
   if (open) actions.push(btn("Assign to me", "assign_me"));
   actions.push(open ? btn("Close", "close") : btn("Reopen", "reopen"));

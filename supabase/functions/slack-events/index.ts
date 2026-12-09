@@ -63,7 +63,7 @@ function ticketBlocks(ref: string, t: Record<string, unknown>, opLabel: string) 
   const open = t.status !== "closed";
   const btn = (text: string, action_id: string, style?: string) => ({ type: "button", text: { type: "plain_text", text }, action_id, value: ref, ...(style ? { style } : {}) });
   const actions: Record<string, unknown>[] = [];
-  if (open && t.draft) actions.push(btn(["win_refused", "settled_check", "auto_closed", "change", "incident"].includes(String(t.kind)) ? "Approve and send" : "Send proposed answer", "send_draft", "primary"));
+  if (open && t.draft) actions.push(btn(/already credited by hand/i.test(String(t.internal ?? "")) ? "Approve, send and close" : ["win_refused", "settled_check", "auto_closed", "change", "incident"].includes(String(t.kind)) ? "Approve and send" : "Send proposed answer", "send_draft", "primary"));
   if (open) actions.push(btn("Write answer", "write_answer", t.draft ? undefined : "primary"));
   if (open) actions.push(btn("Assign to me", "assign_me"));
   actions.push(open ? btn("Close", "close") : btn("Reopen", "reopen"));
@@ -166,7 +166,10 @@ async function onAction(p: Record<string, unknown>) {
   if (id === "send_draft") {
     if (!t.draft) return;
     await answer(t, String(t.draft), by);
-    await say(t, `:white_check_mark: ${by} sent the proposed answer to the operator:\n> ${String(t.draft).slice(0, 1500).replace(/\n/g, "\n> ")}`);
+    // Nothing left to do when the operator already credited the player: approving closes the request too
+    const done = /already credited by hand/i.test(String(t.internal ?? ""));
+    if (done) await setStatus(t, "closed", by);
+    await say(t, `:white_check_mark: ${by} sent the proposed answer to the operator${done ? " and closed the request" : ""}:\n> ${String(t.draft).slice(0, 1500).replace(/\n/g, "\n> ")}`);
   } else if (id === "assign_me") {
     await db.from("support_tickets").update({ assignee: by, updated_at: new Date().toISOString() }).eq("id", t.id);
     await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: by, event: "assigned", detail: { to: by, via: "slack" } });
