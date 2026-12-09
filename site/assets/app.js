@@ -129,7 +129,7 @@ window.KS = window.KS || {};
       links = links.filter((l) => l[0] === "/issues");
       if (active !== "/issues") { location.replace("/issues"); return; }
     }
-    const a = (h, t) => '<a href="' + h + '"' + (h === "/portal" ? ' target="_blank" rel="noopener"' : "") + (h === active ? ' aria-current="page"' : "") + ">" + t + "</a>";
+    const a = (h, t) => '<a href="' + h + '"' + (h === "/portal" ? ' target="_blank" rel="noopener"' : "") + (h === active ? ' aria-current="page"' : "") + ">" + (h === active ? '<i class="pill" aria-hidden="true"></i>' : "") + t + "</a>";
     const nav = document.createElement("header");
     nav.className = "nav";
     nav.innerHTML = '<div class="in"><a class="brand" href="/" aria-label="Kerma Support Team home"><img src="' + KS.LOGO + '" alt="Kerma"><span>Support Team</span></a>' +
@@ -144,7 +144,8 @@ window.KS = window.KS || {};
     b.onclick = () => { const o = sheet.classList.toggle("open"); b.setAttribute("aria-expanded", o); };
     const f = document.createElement("footer");
     f.innerHTML = '<div class="wrap"><span>© 2026 Kerma Games · Support Team</span><span>Shadow mode: round data is read from the back office, never changed. Nothing reaches operators without review.</span></div>';
-    document.body.append(f);
+    const addF = () => document.body.append(f);
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addF); else addF();
     KS.paintUser();
     if (KS.staff) { const so = document.createElement("a"); so.href = "#"; so.textContent = "Sign out (" + KS.staff.name + ")"; so.onclick = (e) => { e.preventDefault(); KS.signOut(); }; sheet.appendChild(so); }
     const fav = document.createElement("link"); fav.rel = "icon"; fav.href = KS.MARK; document.head.appendChild(fav);

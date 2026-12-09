@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Operators · Kerma Support</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css"></head>
+<title>Operators · Kerma Support</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css"><script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/portal*"}}]},"eagerness":"moderate"}]}</script>
+</head>
 <body>
+<script src="/assets/app.js"></script><script>KS.shell("/operators")</script>
 <main class="wrap glow">
   <div class="page-head" style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
     <div><span class="eyebrow">Operators · Kerma only</span><h1>Who may open tickets</h1><p>Each operator has its wallets. Only rounds on these wallets are shown to the operator, and only the people listed here can ask.</p></div>
@@ -15,9 +17,7 @@
   <div class="ph"><b id="ptitle" style="font-size:14px">Operator</b><button class="btn ghost" id="pclose" style="margin-left:auto">Close</button></div>
   <div class="pb" id="pbody"></div>
 </aside>
-<script src="/assets/app.js"></script>
 <script>
-KS.shell("/operators");
 const $=KS.$,esc=KS.esc;
 let O=[],U=[],canEdit=false;
 async function load(){

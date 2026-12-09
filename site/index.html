@@ -9,7 +9,7 @@ a.node:active{transform:scale(.98);transition-duration:.1s}
 .node .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--bg2,#f4f4f2)}
 .node .ic svg{width:22px;height:22px;stroke:var(--ink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .node b{font-size:16px;font-weight:600;letter-spacing:-.01em}
-.node small{font-size:13px;color:var(--ink3)}
+.node small{font-size:13.5px;color:#48484a}
 .node.dark{background:var(--ink);color:#fff;box-shadow:none}
 .node.dark .ic{background:rgba(255,255,255,.12)}.node.dark .ic svg{stroke:#fff}.node.dark small{color:rgba(255,255,255,.65)}
 .arr{height:2px;background:var(--line2);position:relative;margin:0 6px}
@@ -24,10 +24,12 @@ a.node:active{transform:scale(.98);transition-duration:.1s}
 .nums a{display:block;padding:18px 20px;border-radius:16px;background:#fff;box-shadow:0 0 0 1px var(--line);text-decoration:none;color:var(--ink);transition:box-shadow .2s var(--ease)}
 .nums a:hover{box-shadow:0 0 0 1px var(--line2),0 10px 26px rgba(0,0,0,.08)}
 .nums .num{font-size:30px;font-weight:600;letter-spacing:-.03em}
-.nums p{margin:2px 0 0;font-size:13px;color:var(--ink3)}
+.nums p{margin:2px 0 0;font-size:13.5px;color:#48484a}
 @media(max-width:900px){.dia{grid-template-columns:1fr}.arr,.branch{display:none}.dia>*{margin-bottom:12px}.nums{grid-template-columns:1fr}}
-</style></head>
+</style><script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/portal*"}}]},"eagerness":"moderate"}]}</script>
+</head>
 <body>
+<script src="/assets/app.js"></script><script>KS.shell("/")</script>
 <main class="wrap">
   <div class="page-head"><span class="eyebrow">Shadow mode · nothing reaches an operator without Kerma</span><h1>How Kerma Support works</h1></div>
 
@@ -49,9 +51,7 @@ a.node:active{transform:scale(.98);transition-duration:.1s}
     <a href="/knowledge"><div class="num" id="n3"><span class="sk h28"></span></div><p id="l3">answers to review</p></a>
   </div>
 </main>
-<script src="/assets/app.js"></script>
 <script>
-KS.shell("/");
 const $=KS.$,set=(id,v,l)=>{$("#n"+id).textContent=v;if(l)$("#l"+id).textContent=l};
 KS.gate(async()=>{
   const [c,i,k]=await Promise.all([KS.staffApi({action:"console"}),KS.staffApi({action:"issues"}),KS.staffApi({action:"kb_list"})]);

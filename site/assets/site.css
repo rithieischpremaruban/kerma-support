@@ -173,21 +173,31 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 
 /* motion and loading: same curves and feedback as clients.kermagames.com */
 @view-transition{navigation:auto}
-::view-transition-old(root),::view-transition-new(root){animation-duration:.28s;animation-timing-function:var(--ease)}
+/* Page switch: the bar stays still, the active tab pill slides, only the page content moves */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+.nav{view-transition-name:ks-nav}
+main{view-transition-name:ks-page}
+footer{view-transition-name:ks-foot}
+::view-transition-group(ks-nav),::view-transition-group(ks-foot){animation:none}
+::view-transition-old(ks-page){animation:km-page-out .14s var(--ease) both}
+::view-transition-new(ks-page){animation:km-page-in .32s var(--spring) .04s both}
+::view-transition-group(ks-page){animation-duration:.32s}
+::view-transition-group(ks-pill){animation-duration:.36s;animation-timing-function:var(--spring)}
+@keyframes km-page-out{to{opacity:0;transform:translateY(-4px)}}
+@keyframes km-page-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 @keyframes km-spin{to{transform:rotate(360deg)}}
 @keyframes km-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes km-pane-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes km-sheen{to{transform:translateX(100%)}}
 @keyframes km-shake{15%,85%{transform:translateX(-3px)}30%,70%{transform:translateX(7px)}45%{transform:translateX(-9px)}60%{transform:translateX(9px)}}
-main .page-head{animation:km-rise .7s var(--ease) both}
-main .page-head + *{animation:km-rise .7s var(--ease) .08s both}
 /* a button that waits for the server shows a spinner in place of its label */
 .btn.busy{-webkit-text-fill-color:transparent;cursor:progress;opacity:1!important}
 .btn.busy>*{visibility:hidden}
 .btn.busy::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:km-spin .7s linear infinite}
 /* skeletons while data loads */
-.sk{display:block;position:relative;overflow:hidden;background:rgba(0,0,0,.06);border-radius:8px;height:12px}
-.sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:km-sheen 1.3s var(--ease) infinite}
+.sk{display:block;position:relative;overflow:hidden;background:rgba(0,0,0,.045);border-radius:8px;height:12px}
+.sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:km-sheen 1.8s ease-in-out infinite}
 .sk + .sk{margin-top:10px}
 .sk.w30{width:30%}.sk.w45{width:45%}.sk.w60{width:60%}.sk.w80{width:80%}
 .sk.h28{height:28px;width:38%;border-radius:10px}.sk.h40{height:40px;border-radius:12px}.sk.h120{height:120px;border-radius:12px}
@@ -209,3 +219,14 @@ select.sel:hover{box-shadow:inset 0 0 0 1px var(--ink3)}
 
 body.locked .nav .links,body.locked .nav .burger,body.locked .sheet{display:none!important}
 #ks-m:empty{display:none}
+
+/* Nav tabs: a soft pill marks the current page and slides to the next one on navigation */
+.nav .links{gap:4px}
+.nav .links>a{position:relative;padding:6px 11px;border-radius:980px;z-index:0;transition:color .2s var(--ease),background-color .2s var(--ease)}
+.nav .links>a:hover{background:rgba(0,0,0,.04)}
+.nav .links>a:active{transform:scale(.96);transition-duration:.08s}
+.nav .links>a .pill{position:absolute;inset:0;border-radius:inherit;background:rgba(0,0,0,.07);z-index:-1;view-transition-name:ks-pill}
+.nav .links>a[aria-current]:hover{background:none}
+.nav .mode{margin-left:8px}
+a.card,button.card{transition:box-shadow .2s var(--ease),transform .35s var(--spring)}
+a.card:active,button.card:active{transform:scale(.985);transition-duration:.08s}

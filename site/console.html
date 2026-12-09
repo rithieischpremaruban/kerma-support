@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Support console · Kerma Support</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css"></head>
+<title>Support console · Kerma Support</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css"><script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/portal*"}}]},"eagerness":"moderate"}]}</script>
+</head>
 <body>
+<script src="/assets/app.js"></script><script>KS.shell("/console")</script>
 <main class="wrap glow">
   <div class="page-head" style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
     <div><span class="eyebrow">Support console · Kerma only</span><h1>Tickets</h1><p>Everything operators asked, what the assistant decided, and what still needs a person.</p></div>
@@ -22,9 +24,7 @@
   <div class="ph"><b id="pref" class="mono" style="font-size:14px"></b><span id="pprio"></span><button class="btn ghost" id="pclose" style="margin-left:auto">Close</button></div>
   <div class="pb" id="pbody"></div>
 </aside>
-<script src="/assets/app.js"></script>
 <script>
-KS.shell("/console");
 const $=KS.$,esc=KS.esc;
 let D={tickets:[],rounds:[],events:[]},F="needs",Q="",cur=null,timer;
 const FILTERS=[["needs","Needs a person"],["review","Answers to review"],["open","Open"],["waiting_client","Waiting for client"],["auto","Answered by assistant"],["closed","Closed"],["all","All"]];

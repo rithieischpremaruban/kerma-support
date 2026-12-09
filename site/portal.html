@@ -25,7 +25,8 @@ footer{display:none}
 .reqs{flex:1;overflow:auto;padding:4px 8px 10px;min-height:0}
 .grp{font-size:12px;font-weight:600;color:var(--ink3);padding:14px 10px 5px;display:flex;justify-content:space-between}
 .grp i{font-style:normal;font-weight:500}
-.req{display:block;width:100%;text-align:left;background:none;border:0;border-radius:9px;padding:8px 10px;cursor:pointer;color:inherit}
+.req{display:block;width:100%;text-align:left;background:none;border:0;border-radius:9px;padding:8px 10px;cursor:pointer;color:inherit;transition:background-color .18s var(--ease),transform .3s var(--spring)}
+.req:active{transform:scale(.98);transition-duration:.08s}
 .req:hover{background:rgba(0,0,0,.045)}
 .req[aria-current=true]{background:rgba(0,0,0,.07)}
 .req .t1{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -151,6 +152,11 @@ footer{display:none}
   .sugg{margin-left:0}
   .main.fresh .dock{padding-bottom:4vh}
 }
+#chat>.m-me{animation:km-msg-me .32s var(--spring) both}
+#chat>.m-bot,#chat>.sugg,#chat>.pv{animation:km-msg .36s var(--ease) both}
+@keyframes km-msg{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes km-msg-me{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+#chat{transition:opacity .16s var(--ease)}#chat.dim{opacity:.35}
 </style></head>
 <body>
 <main>
@@ -311,7 +317,7 @@ async function send(text){
   bot(esc(d.reply)+roundCard(d.round),meta);
   let sg=(d.suggestions||[]).filter(x=>!/where (do|can) i find/i.test(x));
   // Demo: when the assistant asks for a round ID, offer a real saved round so the flow can be shown without one
-  const dr=!d.ticket&&!d.round&&/round ?id/i.test(d.reply||"")?demoRound():null;if(dr)sg=["Here is the round ID: "+dr].concat(sg).slice(0,3);
+  const dr=!d.ticket&&!d.round&&/round ?id/i.test(d.reply||"")?await demoRound():null;if(dr)sg=["Here is the round ID: "+dr].concat(sg).slice(0,3);
   suggest(sg,false);
   if(d.ticket){current=d.ticket;await load();}
 }
@@ -346,8 +352,10 @@ function previewCard(host,d){
 async function openTicket(ref){
   conv=null;current=ref;mark();side(false);setFresh(false);suggest(null);
   header(T.find(x=>x.ref===ref));
-  $("#chat").innerHTML="";const w=typing();
-  const d=await KS.api({action:"ticket",token:S.token,ref});w.remove();
+  // Keep the previous conversation dimmed while the next one loads, then swap it in with a short stagger
+  const ch=$("#chat");ch.classList.add("dim");let w=null;const slow=setTimeout(()=>{ch.innerHTML="";ch.classList.remove("dim");w=typing();},350);
+  const d=await KS.api({action:"ticket",token:S.token,ref});clearTimeout(slow);if(w)w.remove();ch.innerHTML="";ch.classList.remove("dim");
+  if(current!==ref)return;
   if(d.error){bot(esc(d.error));return;}
   const t=d.ticket,r=d.round,msgs=d.messages||[];
   const short=t.round_id?String(t.round_id).slice(0,8):"";
@@ -359,6 +367,7 @@ async function openTicket(ref){
     bot(esc(m.text)+(withCard?roundCard(r):""),"",m.who==="team",m.at);
   });
   if(!cardDone&&r)bot(roundCard(r));
+  [...ch.children].forEach((x,i)=>x.style.animationDelay=Math.min(i*40,240)+"ms");
   $("#inp").focus();
 }
 function side(o){
@@ -375,9 +384,8 @@ $("#inp").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.prev
 $("#form").onsubmit=e=>{e.preventDefault();send($("#inp").value)};
 document.querySelectorAll("#topics button").forEach(b=>b.onclick=()=>fill(b.dataset.pre));
 // Demo operator: the empty state offers scenarios to click through, each starts its own conversation
-// Kerma demo only: one saved round per wallet, so the round check can be shown without a real player
-const DEMO_ROUNDS={"alea":"dc424ded-f5eb-4024-9dda-d57f12c9e5df","alea-social":"04671bc4-4ad3-43ac-b7ec-bae63adbeedd","ayg":"1831aa08-5507-4443-b9bf-b09359593ca9","gogoroyal":"42112735-1a37-4969-a404-38731fbb35de","trivelta":"0a1498ba-924f-4d7c-ad70-79abec02d1a0"};
-function demoRound(){const d=$("#demob");if(!d||d.offsetParent===null)return null;for(const w of (S.operator.wallets||[]))if(DEMO_ROUNDS[w])return DEMO_ROUNDS[w];return null;}
+// Kerma demo only: a saved round on this operator's wallets that has no request yet, so the round check can be shown without a real player
+async function demoRound(){const d=$("#demob");if(!d||d.offsetParent===null)return null;const r=await KS.api({action:"demo_round",token:S.token});return r&&r.round_id||null;}
 const TOPICS=$("#topics").innerHTML;
 function scenarios(){
   const t=$("#topics");

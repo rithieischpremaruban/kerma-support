@@ -578,7 +578,7 @@ Deno.serve(async (req) => {
       const op = u.support_operators as unknown as { key: string; label: string; wallets: string[] };
       return json({ token: await sign({ email, op: op.key, exp: Date.now() + 12 * 3600000 }), user: { email, name: u.name }, operator: op });
     }
-    if (a === "ask" || a === "mytickets" || a === "ticket" || a === "eval" || a === "followup" || a === "confirm") {
+    if (a === "ask" || a === "mytickets" || a === "ticket" || a === "eval" || a === "followup" || a === "confirm" || a === "demo_round") {
       const dry = a === "eval";
       let s = await verify(body.token);
       if (dry) {
@@ -594,6 +594,16 @@ Deno.serve(async (req) => {
       }
       if (!s || !s.op) return json({ error: "Your session ended. Please sign in again." }, 401);
       const { data: op } = await db.from("support_operators").select("*").eq("key", s.op).single();
+      // Kerma demo: a saved round on this operator's wallets that it has not asked about yet, so the round check can be shown end to end
+      if (a === "demo_round") {
+        const wallets = (op.wallets as string[]) ?? [];
+        const { data: rs } = await db.from("support_rounds_cache").select("round_id, status").in("wallet", wallets);
+        const { data: used } = await db.from("support_tickets").select("round_id").eq("operator_key", s.op).not("round_id", "is", null);
+        const seen = new Set((used ?? []).map((u) => u.round_id));
+        const rank = (st: string) => (st === "unpaid" ? 0 : st === "failed" ? 1 : 2);
+        const pick = (rs ?? []).filter((r) => op.demo || !seen.has(r.round_id)).sort((x, y) => rank(x.status) - rank(y.status))[0];
+        return json({ round_id: pick?.round_id ?? null });
+      }
       if (a === "mytickets") {
         const { data } = await db.from("support_tickets").select("id, ref, round_id, priority, status, label, question, created_at, updated_at, first_response_due").eq("operator_key", s.op).order("created_at", { ascending: false }).limit(50);
         const ids = (data ?? []).map((t) => t.id);
@@ -763,7 +773,7 @@ Deno.serve(async (req) => {
       const { data: prev } = dry || op.demo ? { data: null } : await db.from("support_tickets").select("ref, priority, status, label, reply").eq("operator_key", s.op).eq("round_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (prev) {
         await db.from("support_ticket_events").insert({ ticket_id: null, actor: s.email, event: "asked_again", detail: { ref: prev.ref, round_id: id } });
-        return done({ ticket: prev.ref, priority: prev.priority, status: prev.status, label: prev.label, reply: await say(`You already asked about this round in ticket ${prev.ref}. Here is the latest answer:\n\n${prev.reply ?? ""}`, lang), again: true });
+        return done({ ticket: prev.ref, priority: prev.priority, status: prev.status, label: prev.label, reply: await say(`This round is already in your request ${prev.ref}, so I did not open a new one. What we found:\n\n${String(prev.reply ?? "").replace(/\s*I've opened a request for you\.[^]*$/, "").trim()}`, lang), again: true });
       }
       const { round, source } = await getRound(id);
       if (!round && source === "live: not found") return done({ lang, label: "Round not found", priority: "AUTO", reply: await say(`I could not find round ${id} on Kerma's side. Please check the ID, or send me the player ID and the time of the round in UTC and I will search by player.`, lang), source });

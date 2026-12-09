@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Insights · Kerma Support</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css"></head>
+<title>Insights · Kerma Support</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css"><script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/portal*"}}]},"eagerness":"moderate"}]}</script>
+</head>
 <body>
+<script src="/assets/app.js"></script><script>KS.shell("/insights")</script>
 <main class="wrap glow">
   <div class="page-head"><span class="eyebrow">Snapshot, 3 Dec 2026 · not updated</span><h1>Where rounds go wrong</h1><p>The 200 most recent unpaid rounds (23 Nov to 3 Dec 2026) and all 17 failed rounds since 10 Oct 2026, read from the back office. A fixed snapshot: for current reports by game, see <a href="/issues">Issues</a>.</p></div>
   <div class="grid g4" id="kpis"></div>
@@ -13,9 +15,9 @@
   </div>
   <div class="card flat" style="margin-top:16px"><h2>What this means for support</h2><p style="margin-top:6px">88 of 200 unpaid rounds are losses where only the zero close was refused: the assistant closes those alone, with proof. The 112 refused wins need one decision from tech: who sends the credit again, and is there a retry job. Almost every refusal is SESSION_EXPIRED on ayg, which most likely means the player session ends long before the 24 hour auto close sends the credit.</p></div>
 </main>
-<script src="/assets/app.js"></script><script src="/assets/data.js"></script>
+<script src="/assets/data.js"></script>
 <script>
-KS.shell("/insights");KS.gate(()=>{});
+KS.gate(()=>{});
 const T=KS.TOTALS,$=KS.$;
 $("#kpis").innerHTML=[[T.unpaid,"unpaid rounds"],[T.refusedWins,"wins refused"],[T.losses,"losses, nothing owed"],[T.failedSince10Oct,"failed rounds since 10 Oct"]].map(k=>'<div class="card stat"><div class="n">'+k[0]+'</div><div class="l">'+k[1]+"</div></div>").join("");
 const bar=(label,v,max,right)=>'<div style="display:grid;grid-template-columns:minmax(90px,170px) 1fr 64px;gap:10px;align-items:center;margin:9px 0"><span class="small">'+label+'</span><div style="height:8px;border-radius:99px;background:var(--soft);overflow:hidden"><i style="display:block;height:100%;width:'+(v/max*100)+'%;background:var(--grad)"></i></div><span class="small" style="text-align:right">'+right+"</span></div>";

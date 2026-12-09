@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Knowledge · Kerma Support</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css"></head>
+<title>Knowledge · Kerma Support</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css"><script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/portal*"}}]},"eagerness":"moderate"}]}</script>
+</head>
 <body>
+<script src="/assets/app.js"></script><script>KS.shell("/knowledge")</script>
 <main class="wrap glow">
   <div class="page-head" style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
     <div><span class="eyebrow">Knowledge · Kerma only</span><h1>What the assistant knows</h1><p>Every answer the assistant gives comes from these entries. Fix a wrong one here and the next answer is right.</p></div>
@@ -29,9 +31,7 @@
     <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn dark" id="save">Save</button></div>
   </div>
 </aside>
-<script src="/assets/app.js"></script>
 <script>
-KS.shell("/knowledge");
 const $=KS.$,esc=KS.esc;
 let E=[],F="on",Q="",cur=null;
 const FILTERS=[["review","To review"],["on","On"],["learned","Learned from answers"],["off","Off"],["all","All"]];

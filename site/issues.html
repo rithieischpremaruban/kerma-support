@@ -51,8 +51,10 @@ main .grid.g2{align-items:start}
   .listcard{break-before:page;break-inside:auto!important}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
-</style></head>
+</style><script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/portal*"}}]},"eagerness":"moderate"}]}</script>
+</head>
 <body>
+<script src="/assets/app.js"></script><script>KS.shell("/issues")</script>
 <main class="wrap glow">
   <div class="page-head"><span class="eyebrow">Issues</span><h1>What operators report to Kerma</h1><p>Every request an operator raises in Slack or in the Support Center, by game and by kind of problem.</p></div>
   <div class="printhead" id="printhead"></div>
@@ -80,9 +82,7 @@ main .grid.g2{align-items:start}
 
   <div class="card listcard" style="margin-top:16px;overflow:auto"><h2 id="lhead">All reports</h2><p class="small" style="margin-bottom:6px" id="edithint">Each row links to the original message or ticket.</p><table class="lst" id="list"><tr><td><span class="sk h40"></span><span class="sk h40"></span><span class="sk h40"></span><span class="sk h40"></span></td></tr></table><button class="more noprint" id="listmore" hidden></button></div>
 </main>
-<script src="/assets/app.js"></script>
 <script>
-KS.shell("/issues");
 const $=KS.$,esc=KS.esc,EDIT=!(KS.staff&&KS.staff.role==="viewer");
 const REQ=["Brand setup","RTP or exposure setting","Game catalogue or game IDs"];
 const SRC={"slack-history":"Slack","slack-live":"Slack","portal":"Support Center"};
