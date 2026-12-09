@@ -311,7 +311,7 @@ async function send(text){
   bot(esc(d.reply)+roundCard(d.round),meta);
   let sg=(d.suggestions||[]).filter(x=>!/where (do|can) i find/i.test(x));
   // Demo: when the assistant asks for a round ID, offer a real saved round so the flow can be shown without one
-  if(S.operator.demo&&!d.ticket&&!d.round&&/round ?id/i.test(d.reply||""))sg=["Here is the round ID: "+DEMO_ROUND].concat(sg).slice(0,3);
+  const dr=!d.ticket&&!d.round&&/round ?id/i.test(d.reply||"")?demoRound():null;if(dr)sg=["Here is the round ID: "+dr].concat(sg).slice(0,3);
   suggest(sg,false);
   if(d.ticket){current=d.ticket;await load();}
 }
@@ -375,7 +375,9 @@ $("#inp").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.prev
 $("#form").onsubmit=e=>{e.preventDefault();send($("#inp").value)};
 document.querySelectorAll("#topics button").forEach(b=>b.onclick=()=>fill(b.dataset.pre));
 // Demo operator: the empty state offers scenarios to click through, each starts its own conversation
-const DEMO_ROUND="dc424ded-f5eb-4024-9dda-d57f12c9e5df";
+// Kerma demo only: one saved round per wallet, so the round check can be shown without a real player
+const DEMO_ROUNDS={"alea":"dc424ded-f5eb-4024-9dda-d57f12c9e5df","alea-social":"04671bc4-4ad3-43ac-b7ec-bae63adbeedd","ayg":"1831aa08-5507-4443-b9bf-b09359593ca9","gogoroyal":"42112735-1a37-4969-a404-38731fbb35de","trivelta":"0a1498ba-924f-4d7c-ad70-79abec02d1a0"};
+function demoRound(){const d=$("#demob");if(!d||d.offsetParent===null)return null;for(const w of (S.operator.wallets||[]))if(DEMO_ROUNDS[w])return DEMO_ROUNDS[w];return null;}
 const TOPICS=$("#topics").innerHTML;
 function scenarios(){
   const t=$("#topics");
