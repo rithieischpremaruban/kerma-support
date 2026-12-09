@@ -880,7 +880,9 @@ Deno.serve(async (req) => {
           ...(v.kind === "win_refused" ? [{ id: "credited", q: "Has the player already been credited by hand on your side?", options: ["No, not yet", "Yes, already credited", "Not sure"], required: true }] : []),
           { id: "player", q: "Player ID on your side (optional)", text: true },
         ];
-        return preview(row, { text, source }, pv, { round: { game: round.game, status: round.status, brand: round.brand, tx: round.tx } }, { title: ptitle, details: pdetails }, false, questions);
+        // What the operator actually saw is the preview message, so that is the reply kept on the ticket
+        row.reply = await say(pv, lang);
+        return preview(row, { text, source }, row.reply, { round: { game: round.game, status: round.status, brand: round.brand, tx: round.tx } }, { title: ptitle, details: pdetails }, true, questions);
       }
       const tk = await open(row, { text, source });
       await note(tk.ref, row);
