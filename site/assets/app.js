@@ -71,14 +71,14 @@ window.KS = window.KS || {};
   KS.gate = function (ready) {
     const main = document.querySelector("main");
     if (KS.staff) { ready(); return; }
-    main.hidden = true;
+    main.hidden = true; document.body.classList.add("locked");
     const box = document.createElement("section");
     box.className = "auth";
     box.innerHTML = '<div class="auth-box"><img src="' + KS.MARK + '" alt=""><h1>Kerma <span class="g">Support</span></h1>' +
       '<form id="ks-a" class="field" novalidate><label class="sr" for="ks-e">Work email</label><input id="ks-e" type="email" autocomplete="email" placeholder="Work email" required><button class="btn dark round-btn" aria-label="Send code">→</button></form>' +
       '<form id="ks-b" class="field" novalidate hidden><label class="sr" for="ks-c">Code</label><input id="ks-c" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 digit code" style="letter-spacing:.3em;font-size:18px"><button class="btn dark round-btn" aria-label="Sign in">→</button></form>' +
-      '<div id="ks-m" class="hint" role="status">Kerma team only. We email you a one time code.</div><div id="ks-x" class="alert" role="alert" hidden></div>' +
-      '<p class="hint"><button class="btn ghost" id="ks-back" type="button" hidden>Use another email</button></p><p class="hint">You stay signed in for 12 hours.</p></div>';
+      '<div id="ks-m" class="hint" role="status"></div><div id="ks-x" class="alert" role="alert" hidden></div>' +
+      '<p class="hint"><button class="btn ghost" id="ks-back" type="button" hidden>Use another email</button></p></div>';
     main.after(box);
     const e = $("#ks-e"), c = $("#ks-c"), err = (m) => { $("#ks-x").textContent = m; $("#ks-x").hidden = !m; if (m) { const f = $("#ks-b").hidden ? $("#ks-a") : $("#ks-b"); f.classList.remove("wrong"); void f.offsetWidth; f.classList.add("wrong"); } };
     e.focus();
@@ -100,9 +100,9 @@ window.KS = window.KS || {};
       KS.staff = { token: d.token, name: d.staff.name, email: d.staff.email, role: d.staff.role, exp: Date.now() + 12 * 3600e3 };
       try { localStorage.setItem("ks_staff", JSON.stringify(KS.staff)); } catch (x) {}
       if (KS.staff.role === "viewer") { location.reload(); return; } // redraws the menu with Issues only
-      box.remove(); main.hidden = false; KS.paintUser(); ready();
+      box.remove(); main.hidden = false; document.body.classList.remove("locked"); KS.paintUser(); ready();
     };
-    $("#ks-back").onclick = () => { $("#ks-b").hidden = true; $("#ks-a").hidden = false; $("#ks-back").hidden = true; c.value = ""; err(""); $("#ks-m").textContent = "Kerma team only. We email you a one time code."; e.focus(); };
+    $("#ks-back").onclick = () => { $("#ks-b").hidden = true; $("#ks-a").hidden = false; $("#ks-back").hidden = true; c.value = ""; err(""); $("#ks-m").textContent = ""; e.focus(); };
   };
   KS.paintUser = () => {
     const slot = $("#ks-user"); if (!slot) return;

@@ -2,82 +2,52 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Support Team · Kerma</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/assets/site.css">
 <style>
-.h2{font-size:19px;font-weight:600;letter-spacing:-.015em;margin:0 0 4px}
-.lead{color:var(--ink2);font-size:14px;max-width:680px;margin:0 0 14px}
-.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;position:relative}
-.flow .card{position:relative;display:flex;flex-direction:column}
-.flow .card:not(:last-child)::after{content:"";position:absolute;right:-13px;top:50%;width:10px;height:10px;border-top:2px solid var(--line2);border-right:2px solid var(--line2);transform:translateY(-50%) rotate(45deg);z-index:1}
-.flow .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;font-weight:600}
-.flow h3{margin:12px 0 6px}
-.flow p{font-size:14px}
-.flow ul{margin:8px 0 0;padding-left:18px;font-size:13.5px;color:var(--ink2)}
-.flow li{margin:3px 0}
-.flow .see{margin-top:auto;padding-top:14px;font-size:13px}
-.flow .see a{color:var(--ink);font-weight:600;text-decoration:none}
-.flow .see a:hover{text-decoration:underline}
-@media(max-width:900px){.flow{grid-template-columns:1fr}.flow .card:not(:last-child)::after{right:50%;top:auto;bottom:-13px;transform:translateX(50%) rotate(135deg)}}
-.go{text-decoration:none;transition:box-shadow .2s var(--ease),transform .4s var(--spring)}
-.go:hover{box-shadow:0 1px 2px rgba(0,0,0,.04),0 14px 34px rgba(0,0,0,.1)}
-.go:active{transform:scale(.99);transition-duration:.1s}
-.go h3{display:flex;justify-content:space-between;align-items:center}
-.go .num{font-size:28px;font-weight:600;letter-spacing:-.03em;margin:8px 0 2px;color:var(--ink)}
-.state td{font-size:14px;vertical-align:top}
-.state td:first-child{width:34%;font-weight:600}
+.dia{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr) 64px minmax(0,1.25fr);align-items:center;margin-top:8px}
+.node{display:flex;flex-direction:column;gap:8px;padding:22px;border-radius:18px;background:#fff;box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(0,0,0,.04);text-decoration:none;color:var(--ink);transition:box-shadow .2s var(--ease),transform .4s var(--spring)}
+a.node:hover{box-shadow:0 0 0 1px var(--line2),0 14px 34px rgba(0,0,0,.1)}
+a.node:active{transform:scale(.98);transition-duration:.1s}
+.node .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--bg2,#f4f4f2)}
+.node .ic svg{width:22px;height:22px;stroke:var(--ink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.node b{font-size:16px;font-weight:600;letter-spacing:-.01em}
+.node small{font-size:13px;color:var(--ink3)}
+.node.dark{background:var(--ink);color:#fff;box-shadow:none}
+.node.dark .ic{background:rgba(255,255,255,.12)}.node.dark .ic svg{stroke:#fff}.node.dark small{color:rgba(255,255,255,.65)}
+.arr{height:2px;background:var(--line2);position:relative;margin:0 6px}
+.arr::after{content:"";position:absolute;right:-1px;top:-4px;width:8px;height:8px;border-top:2px solid var(--line2);border-right:2px solid var(--line2);transform:rotate(45deg)}
+.branch{align-self:stretch;height:auto;width:100%}
+.branch path{fill:none;stroke:var(--line2);stroke-width:2}
+.outs{display:grid;gap:12px}
+.outs .node{flex-direction:row;align-items:center;gap:14px;padding:16px 18px}
+.outs .node div{display:flex;flex-direction:column;gap:2px}
+.pri{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}.pri .tag{font-size:11px}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:40px}
+.nums a{display:block;padding:18px 20px;border-radius:16px;background:#fff;box-shadow:0 0 0 1px var(--line);text-decoration:none;color:var(--ink);transition:box-shadow .2s var(--ease)}
+.nums a:hover{box-shadow:0 0 0 1px var(--line2),0 10px 26px rgba(0,0,0,.08)}
+.nums .num{font-size:30px;font-weight:600;letter-spacing:-.03em}
+.nums p{margin:2px 0 0;font-size:13px;color:var(--ink3)}
+@media(max-width:900px){.dia{grid-template-columns:1fr}.arr,.branch{display:none}.dia>*{margin-bottom:12px}.nums{grid-template-columns:1fr}}
 </style></head>
 <body>
 <main class="wrap">
-  <div class="page-head"><span class="eyebrow">Kerma team only</span><h1>How Kerma Support works</h1><p>Operators ask in the Support Center or in their Slack channel. An assistant reads the round or the game data, answers what it can prove, and hands everything else to a person with the facts already gathered.</p></div>
+  <div class="page-head"><span class="eyebrow">Shadow mode · nothing reaches an operator without Kerma</span><h1>How Kerma Support works</h1></div>
 
-  <section aria-labelledby="flowh">
-    <h2 class="h2" id="flowh">One request, four steps</h2>
-    <p class="lead">Shadow mode: the assistant prepares every answer, and nothing reaches an operator's channel without a person at Kerma.</p>
-    <div class="flow">
-      <div class="card"><span class="n">1</span><h3>A request comes in</h3><p>From two places, into one queue.</p>
-        <ul><li>Support Center: named people per operator, so access sets the wallet</li><li>Operator Slack channels: the assistant listens and drafts internally</li></ul>
-        <p class="see">See it: <a href="/portal" target="_blank" rel="noopener">Support Center ↗</a></p></div>
-      <div class="card"><span class="n">2</span><h3>The assistant reads it</h3><p>It decides what the request is about.</p>
-        <ul><li>Game question: answered from the game data and the knowledge base</li><li>Player round: the round is read, never changed</li><li>Change or outage: a request is drafted for the team</li></ul>
-        <p class="see">See it: <a href="/knowledge">Knowledge</a></p></div>
-      <div class="card"><span class="n">3</span><h3>Answer or ticket</h3><p>Proof closes it; money owed goes to a person.</p>
-        <ul><li>Paid, lost or bet not taken: answer with proof and replay, closed</li><li>Win refused by the wallet: P3, or P2 above 1,000x</li><li>Game down for many players: P2, checked before P1</li></ul>
-        <p class="see">See it: <a href="/console">Tickets</a></p></div>
-      <div class="card"><span class="n">4</span><h3>The team learns</h3><p>Every request leaves something behind.</p>
-        <ul><li>Every report is logged by game and problem, compared with how much each game is played</li><li>Kerma answers in operator channels become knowledge suggestions to review</li></ul>
-        <p class="see">See it: <a href="/issues">Issues</a></p></div>
+  <div class="dia" role="img" aria-label="An operator asks, the assistant checks, then it answers with proof, opens a ticket for the team, or logs it for Issues">
+    <a class="node" href="/portal" target="_blank" rel="noopener"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg></span><b>Operator asks</b><small>Support Center or Slack</small></a>
+    <span class="arr" aria-hidden="true"></span>
+    <a class="node dark" href="/knowledge"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></span><b>Assistant checks</b><small>Round, game data, knowledge</small></a>
+    <svg class="branch" viewBox="0 0 64 240" preserveAspectRatio="none" aria-hidden="true"><path d="M0 120 C32 120 32 40 64 40"/><path d="M0 120 L64 120"/><path d="M0 120 C32 120 32 200 64 200"/></svg>
+    <div class="outs">
+      <a class="node" href="/console"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><div><b>Answered with proof</b><small>Paid, lost or not taken: closed</small></div></a>
+      <a class="node" href="/console"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v8M12 16v.5"/><circle cx="12" cy="12" r="9"/></svg></span><div><b>Ticket for the team</b><span class="pri"><span class="tag P1">P1 15m</span><span class="tag P2">P2 1h</span><span class="tag P3">P3 4h</span><span class="tag P4">P4 1d</span></span></div></a>
+      <a class="node" href="/issues"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span><div><b>Logged for Issues</b><small>By game and problem</small></div></a>
     </div>
-  </section>
+  </div>
 
-  <section style="padding-top:36px" aria-labelledby="nowh">
-    <h2 class="h2" id="nowh">Right now</h2>
-    <p class="lead">Live from the support tool.</p>
-    <div class="grid g3">
-      <a class="card go" href="/console"><h3>Tickets <span aria-hidden="true">→</span></h3><div class="num" id="n1"><span class="sk h28"></span></div><p class="small" id="l1">open tickets</p></a>
-      <a class="card go" href="/issues"><h3>Issues <span aria-hidden="true">→</span></h3><div class="num" id="n2"><span class="sk h28"></span></div><p class="small" id="l2">operator reports in the last 30 days</p></a>
-      <a class="card go" href="/knowledge"><h3>Knowledge <span aria-hidden="true">→</span></h3><div class="num" id="n3"><span class="sk h28"></span></div><p class="small" id="l3">suggestions waiting for review</p></a>
-    </div>
-  </section>
-
-  <section style="padding-top:36px" aria-labelledby="stateh">
-    <h2 class="h2" id="stateh">What is live and what comes next</h2>
-    <p class="lead">So a demo shows what is real.</p>
-    <div class="card" style="overflow:auto"><table class="state">
-      <tr><td>Support Center</td><td><span class="tag AUTO">Live, Kerma only</span> Kerma signs in and opens it as an operator; the Demo button holds eight ready scenarios. Operators get their own sign in when it goes to clients; email delivery is off in shadow mode.</td></tr>
-      <tr><td>Operator Slack channels</td><td><span class="tag P3">Test</span> Listening and internal drafts run in the test workspace. The real workspace needs a Slack admin to install the app.</td></tr>
-      <tr><td>Round checks</td><td><span class="tag P3">Saved rounds</span> Rounds are read from saved back office data. Live reads start with Kerma's read only rounds service (in preparation) or a back office reporting account.</td></tr>
-      <tr><td>Issues by game</td><td><span class="tag AUTO">Live</span> Alea history from 8 Oct, every new report logged automatically, play volume from Kerma's game data.</td></tr>
-    </table></div>
-  </section>
-
-  <section style="padding-top:36px" aria-labelledby="prih">
-    <h2 class="h2" id="prih">Priorities</h2>
-    <p class="lead">Set from the issue. The team reviews what the assistant set.</p>
-    <div class="grid g4">
-      <div class="card"><span class="tag P1">P1 · 15 min</span><h3 style="margin-top:12px">Critical</h3><p>Bets failing on live games across players. Around the clock, with a call.</p></div>
-      <div class="card"><span class="tag P2">P2 · 1 hour</span><h3 style="margin-top:12px">High</h3><p>A large win refused, or a wallet incident hitting many rounds.</p></div>
-      <div class="card"><span class="tag P3">P3 · 4 hours</span><h3 style="margin-top:12px">Normal</h3><p>A single win refused by the operator's wallet.</p></div>
-      <div class="card"><span class="tag P4">P4 · next day</span><h3 style="margin-top:12px">Low</h3><p>Questions and config: max bet, RTP options, game IDs.</p></div>
-    </div>
-  </section>
+  <div class="nums">
+    <a href="/console"><div class="num" id="n1"><span class="sk h28"></span></div><p id="l1">open tickets</p></a>
+    <a href="/issues"><div class="num" id="n2"><span class="sk h28"></span></div><p id="l2">reports, last 30 days</p></a>
+    <a href="/knowledge"><div class="num" id="n3"><span class="sk h28"></span></div><p id="l3">answers to review</p></a>
+  </div>
 </main>
 <script src="/assets/app.js"></script>
 <script>
@@ -85,7 +55,7 @@ KS.shell("/");
 const $=KS.$,set=(id,v,l)=>{$("#n"+id).textContent=v;if(l)$("#l"+id).textContent=l};
 KS.gate(async()=>{
   const [c,i,k]=await Promise.all([KS.staffApi({action:"console"}),KS.staffApi({action:"issues"}),KS.staffApi({action:"kb_list"})]);
-  if(c.error)set(1,"·",c.error);else{const open=(c.tickets||[]).filter(t=>t.status!=="closed"),need=open.filter(t=>["P1","P2","P3"].includes(t.priority)).length;set(1,open.length,"open tickets"+(need?", "+need+" need a person":""));}
+  if(c.error)set(1,"·",c.error);else{const open=(c.tickets||[]).filter(t=>t.status!=="closed"),need=open.filter(t=>["P1","P2","P3"].includes(t.priority)).length;set(1,open.length,need?"open tickets, "+need+" need a person":"open tickets");}
   if(i.error)set(2,"·",i.error);else{const since=new Date(Date.now()-30*864e5).toISOString().slice(0,10);const REQ=["Brand setup","RTP or exposure setting","Game catalogue or game IDs"];set(2,(i.issues||[]).filter(x=>x.reported_on>=since&&!REQ.includes(x.issue_type)).length);}
   if(k.error)set(3,"·",k.error);else set(3,(k.entries||[]).filter(e=>!e.active&&(e.tags||[]).includes("review")).length);
 });

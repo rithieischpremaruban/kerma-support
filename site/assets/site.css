@@ -206,3 +206,6 @@ main .page-head + *{animation:km-rise .7s var(--ease) .08s both}
 select.sel{cursor:pointer;transition:box-shadow .2s var(--ease)}
 select.sel:hover{box-shadow:inset 0 0 0 1px var(--ink3)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+body.locked .nav .links,body.locked .nav .burger,body.locked .sheet{display:none!important}
+#ks-m:empty{display:none}
