@@ -98,6 +98,12 @@ footer{display:none}
 .pv-b input,.pv-b textarea{width:100%;border:0;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line2);padding:9px 11px;font-size:14px;outline:0;margin-bottom:10px;background:#fff}
 .pv-b input:focus,.pv-b textarea:focus{box-shadow:inset 0 0 0 1.5px var(--ink3)}
 .pv-b textarea{resize:vertical;min-height:80px;font-family:inherit;line-height:1.5}
+.pv-q{margin-bottom:10px}.pv-q label b{color:#c2410c;font-weight:600}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{height:32px;padding:0 13px;border-radius:980px;border:0;background:#fff;box-shadow:inset 0 0 0 1px var(--line2);font-size:13.5px;cursor:pointer;color:var(--ink);transition:background-color .18s var(--ease),color .18s var(--ease),box-shadow .18s var(--ease),transform .3s var(--spring)}
+.seg button:hover{box-shadow:inset 0 0 0 1px var(--ink3)}
+.seg button:active{transform:scale(.96);transition-duration:.08s}
+.seg button[aria-checked=true]{background:var(--ink);color:#fff;box-shadow:none}
 .pv-f{font-size:12.5px;color:var(--ink3);padding:0 0 10px}
 .pv-a{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px 14px}
 .pv-a .go{height:36px;padding:0 16px;border-radius:980px;border:0;background:var(--ink);color:#fff;font-weight:600;font-size:14px;cursor:pointer}
@@ -326,19 +332,28 @@ function previewCard(host,d){
   const fa=p.first_answer_min?(p.first_answer_min<60?p.first_answer_min+" min":p.first_answer_min<1440?Math.round(p.first_answer_min/60)+" h":"1 business day"):"";
   const c=document.createElement("div");c.className="pv";
   let title=p.title||"",details=p.details||"",editing=false;
+  // Questions our team would otherwise ask back; required ones must be answered before sending
+  const Q=p.questions||[],ans={};
+  const qHtml=()=>Q.map(q=>'<div class="pv-q"><label>'+esc(q.q)+(q.required?' <b>*</b>':'')+'</label>'+(q.text?'<input data-q="'+esc(q.id)+'" value="'+esc(ans[q.id]||"")+'" maxlength="80">':'<div class="seg" role="radiogroup">'+q.options.map(o=>'<button type="button" role="radio" aria-checked="'+(ans[q.id]===o)+'" data-q="'+esc(q.id)+'" data-v="'+esc(o)+'">'+esc(o)+'</button>').join("")+'</div>')+'</div>').join("");
+  const ready=()=>Q.every(q=>!q.required||ans[q.id]);
+  const withAnswers=()=>details+Q.filter(q=>ans[q.id]).map(q=>"\n"+q.q.replace(/ \(optional\)$/,"").replace(/\?$/,"")+": "+ans[q.id]).join("");
   const paint=()=>{
     c.innerHTML='<div class="pv-h">Request preview<span>Not sent yet</span></div><div class="pv-b">'+
       (editing?'<label for="pvt">Title</label><input id="pvt" maxlength="90" value="'+esc(title)+'"><label for="pvd">Details for our team</label><textarea id="pvd" rows="4">'+esc(details)+"</textarea>"
         :'<label>Title</label><div class="pv-t">'+esc(title)+'</div><label>Details for our team</label><div class="pv-d">'+esc(details)+"</div>")+
+      (c.classList.contains("sent")?"":qHtml())+
       (fa&&!c.classList.contains("sent")?'<div class="pv-f">Our team answers within '+fa+" once you send it.</div>":"")+'</div>'+
       '<div class="pv-a"><button class="go" type="button">Send request</button><button class="sec" type="button">'+(editing?"Done editing":"Edit")+'</button><button class="txt" type="button">Discard</button></div>';
-    const [go,ed,no]=c.querySelectorAll("button");
+    const [go,ed,no]=c.querySelectorAll(".pv-a button");
+    c.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{ans[b.dataset.q]=b.dataset.v;b.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-checked",x===b));go.disabled=!ready();});
+    c.querySelectorAll("input[data-q]").forEach(i=>i.oninput=()=>{ans[i.dataset.q]=i.value.trim();});
+    go.disabled=!ready();
     const grab=()=>{if(editing){title=c.querySelector("#pvt").value.trim()||title;details=c.querySelector("#pvd").value.trim()||details;}};
     ed.onclick=()=>{grab();editing=!editing;paint();if(editing)c.querySelector("#pvt").focus();};
     no.onclick=()=>{c.classList.add("gone");c.querySelector(".pv-a").remove();c.querySelector(".pv-f")?.remove();c.querySelector(".pv-h span").textContent="Discarded";bot(esc("Okay, nothing was sent. Tell me if there's anything else."));};
     go.onclick=async()=>{
       grab();go.disabled=true;go.textContent="Sending…";
-      const r=await KS.api({action:"confirm",token:S.token,draft:d.draft,title,details,conv});
+      details=withAnswers();const r=await KS.api({action:"confirm",token:S.token,draft:d.draft,title,details,conv});
       if(r._status===401){expire();return;}
       if(r.error){go.disabled=false;go.textContent="Send request";bot(esc(r.error));return;}
       editing=false;c.classList.add("sent");paint();c.classList.add("sent");c.querySelector(".pv-a").remove();c.querySelector(".pv-h span").textContent="Sent · "+r.ticket;

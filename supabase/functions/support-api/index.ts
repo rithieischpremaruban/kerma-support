@@ -717,10 +717,10 @@ Deno.serve(async (req) => {
       const lang = plan?.lang;
       // A request that needs a person is shown to the operator first: they check or edit it and send it themselves
       const askFirst = (row: Record<string, unknown>) => !dry && row.status !== "closed";
-      const preview = async (row: Record<string, unknown>, detail: Record<string, unknown>, msg: string, extra: Record<string, unknown> = {}, prop?: { title?: string; details?: string } | null, localized = false) => {
+      const preview = async (row: Record<string, unknown>, detail: Record<string, unknown>, msg: string, extra: Record<string, unknown> = {}, prop?: { title?: string; details?: string } | null, localized = false, questions: unknown[] = []) => {
         const prio = String(row.priority);
         const draft = await sign({ kind: "draft", owner: s.op, row, detail, exp: Date.now() + 60 * 60000 });
-        return done({ lang, preview: true, draft, reply: localized ? msg : await say(msg, lang), proposal: { title: (prop?.title || text.split("\n")[0]).replace(/\s+/g, " ").trim().slice(0, 90), details: prop?.details || text, first_answer_min: SLA_MIN[prio] ?? null, waiting: row.status === "waiting_client" }, ...extra });
+        return done({ lang, preview: true, draft, reply: localized ? msg : await say(msg, lang), proposal: { title: (prop?.title || text.split("\n")[0]).replace(/\s+/g, " ").trim().slice(0, 90), details: prop?.details || text, first_answer_min: SLA_MIN[prio] ?? null, waiting: row.status === "waiting_client", questions }, ...extra });
       };
       const PREP = " I've prepared a request for our team below. Check it, edit it if needed, and send it.";
       if (old) {
@@ -799,7 +799,27 @@ Deno.serve(async (req) => {
       const row = { operator_key: s.op, user_email: s.email, round_id: id, kind: v.kind, priority: v.priority, status: v.close ? "closed" : "open", label: v.label, reply: v.reply, internal: v.internal ?? null, owed: v.owed ?? null, currency: v.currency ?? null, incident_key: v.incident ?? null, data_source: source };
       if (askFirst(row)) {
         const pv = v.kind === "win_refused" ? en.replace(/ I've opened a request for you\. Our team answers within ([^.]+) on how the credit is settled\./, " Our team decides how the credit is settled and answers within $1 once you send the request.") + PREP : en + PREP;
-        return preview(row, { text, source }, pv, { round: { game: round.game, status: round.status, brand: round.brand, tx: round.tx } });
+        // The preview carries what our team needs without asking back: the round facts Kerma read, plus the operator's answers below
+        const nm = (g: string | null) => String(g ?? "unknown game").replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+        const sum = (t: string) => round.tx.filter((x) => x.type === t).reduce((n, x) => n + Number(x.amount || 0), 0);
+        const cur = round.tx[0]?.currency ?? "";
+        const when = (round.completed_at_bo || round.failed_at_bo || round.created_at_bo || "").replace("T", " ").slice(0, 16);
+        const seen = en.split("\nReplay:")[0].replace(/ I've opened a request[^]*$/, "").replace(/ I'm closing[^]*$/, "").trim();
+        const ptitle = (v.kind === "win_refused" && v.owed ? `${v.label}: ${v.owed} ${v.currency ?? cur}, ${nm(round.game)}` : `${v.label}, ${nm(round.game)}`).slice(0, 90);
+        const pdetails = [
+          `Round: ${id}`,
+          `Game: ${nm(round.game)}${round.brand ? ` (brand ${round.brand})` : ""}`,
+          `Bet: ${sum("BET")} ${cur} · Win: ${sum("WIN")} ${cur}`,
+          `Round status: ${round.status}${when ? `, ${when} UTC` : ""}`,
+          `What Kerma sees: ${seen}`,
+          `Replay: ${REPLAY}${id}`,
+          `Operator wrote: ${text.replace(/\s+/g, " ").trim().slice(0, 300)}`,
+        ].join("\n");
+        const questions = [
+          ...(v.kind === "win_refused" ? [{ id: "credited", q: "Has the player already been credited by hand on your side?", options: ["No, not yet", "Yes, already credited", "Not sure"], required: true }] : []),
+          { id: "player", q: "Player ID on your side (optional)", text: true },
+        ];
+        return preview(row, { text, source }, pv, { round: { game: round.game, status: round.status, brand: round.brand, tx: round.tx } }, { title: ptitle, details: pdetails }, false, questions);
       }
       const tk = await open(row, { text, source });
       await note(tk.ref, row);
