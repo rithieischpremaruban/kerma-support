@@ -571,7 +571,8 @@ const KIND_TYPE: Record<string, string> = { win_refused: "Win not credited", pai
 async function channelQuestion(op: Record<string, unknown>, ev: Record<string, string>) {
   const ids = [...new Set((ev.text.match(new RegExp(UUID.source, "gi")) ?? []).map((x) => x.toLowerCase()))].slice(0, 6);
   // The round IDs stay (the team needs them); player IDs and every other ID are removed before anything is stored
-  const rounds = ids.filter((id) => !new RegExp(`player[^\\n]{0,30}${id}`, "i").test(ev.text));
+  // An ID right after "round" is a round; right after "player", "user" or "customer" it is a player ID ("player says round X" is a round)
+  const rounds = ids.filter((id) => { const i = ev.text.toLowerCase().indexOf(id); const before = ev.text.slice(Math.max(0, i - 24), i).toLowerCase(); return /round|ronda|runde|spin|bet/.test(before) || !/player|user|customer|jugador|spieler/.test(before); });
   const question = redact(ev.text, rounds);
   const { data: c, error } = await db.from("support_channel_cases").insert({ channel: ev.channel, ts: ev.ts, operator_key: op.key, asker_team: ev.team || null, question, round_ids: rounds, permalink: ev.permalink || null }).select("id").single();
   if (error) return { ok: true, skipped: "already seen" };
@@ -605,6 +606,10 @@ async function channelQuestion(op: Record<string, unknown>, ev: Record<string, s
     if (k === "round_search") row = { kind: "manual_check", priority: "P3", label: "Find the round by player and time", internal: "No round ID. Search by player and time in the back office, read only." };
   }
   if (!row) row = { kind: "question", priority: "P4", label: "Request for the team", internal: "From the operator channel." };
+  // Requests for the team get an answer written for their channel, not the Support Center's "check and send" text
+  if (!rounds.length && ["incident", "change"].includes(String(row.kind)) || (!rounds.length && row.label === "Request for the team")) {
+    draft = (await proposeAnswer({ ...row, question, reply: "" }, { text: question }, String(op.label))) ?? draft;
+  }
   const t: Record<string, unknown> = { operator_key: op.key, user_email: `slack channel ${ev.channel}`, channel: "slack", status: "open", question, reply: null, draft: draft || null, source_url: ev.permalink || null, data_source: "operator channel", ...row };
   // In their own channel nothing is closed automatically: a person posts the answer, even when it is proof
   t.status = "open";
