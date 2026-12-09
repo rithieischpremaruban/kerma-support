@@ -256,7 +256,11 @@ async function think(text: string, history: Msg[], opLabel: string, brands: stri
   const kbText = (kb ?? []).map((k) => `<entry slug="${k.slug}" title="${k.title}">\n${k.body}\n</entry>`).join("\n");
   const convo = history.slice(-16).map((x) => `${x.who === "me" ? "Operator" : x.who === "team" ? "Kerma team" : "Kerma Support"}: ${String(x.text).slice(0, 700)}`).join("\n");
   const user = `<games>\n${games || "(no game data)"}\n</games>\n<knowledge>\n${kbText}\n</knowledge>\n<operator name="${opLabel.replace(/"/g, "")}" brands="${brands.join(", ").replace(/"/g, "")}"></operator>\n<conversation>\n${convo || "(new conversation)"}\n</conversation>\n${pending ? `<pending_request title="${String(pending.title ?? "").replace(/"/g, "'")}">\n${String(pending.details ?? "")}\n</pending_request>\n` : ""}<message>\n${text}\n</message>`;
-  const out = await claude(String((await setting("assistant_prompt")) || THINK), `Today is ${new Date().toISOString().slice(0, 10)} (UTC).\n` + user, 1800);
+  const sys = String((await setting("assistant_prompt")) || THINK);
+  let out = await claude(sys, `Today is ${new Date().toISOString().slice(0, 10)} (UTC).\n` + user, 3000);
+  // A cut off or malformed answer gets one more try with a shorter answer, before the message falls back to a person
+  const parses = (o: string | null) => { if (!o) return false; try { JSON.parse(o.slice(o.indexOf("{"), o.lastIndexOf("}") + 1)); return true; } catch { return false; } };
+  if (!parses(out)) out = await claude(sys + "\nKeep reply under 80 words and details under 120 words. Return the JSON object only.", `Today is ${new Date().toISOString().slice(0, 10)} (UTC).\n` + user, 3000);
   if (!out) return null;
   try {
     const j = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1));
@@ -878,6 +882,11 @@ Deno.serve(async (req) => {
         const sug = plan?.suggestions ?? [];
         // The AI could not be reached: hand the message to a person, unchanged
         if (!plan) {
+          // Even without the AI, a message that sounds like an outage is treated as one, with the outage questions
+          if (/(not|n't|no longer)\s+(load|loading|launch|launching|open|opening|start|starting|work|working)|\b(down|outage|crash|crashes|black screen|stuck on loading)\b|no carga|no abre|lädt nicht|startet nicht|geht nicht/i.test(text)) {
+            const row = { operator_key: s.op, user_email: s.email, kind: "incident", priority: "P2", status: "open", label: "Possible outage, needs a check", reply: "Thanks, a Kerma engineer checks this now and answers here.", question: text, internal: "Reported as an outage (assistant unavailable, matched by keywords). Check the game and other operators.", data_source: "operator report" };
+            if (askFirst(row)) return preview(row, { text }, "This sounds like an outage. I prepared a request for our engineers below: answer the two questions and send it.", {}, { title: text.split("\n")[0].slice(0, 90), details: text }, false, intakeFor("incident", text));
+          }
           const reply = "Thanks for your message. A Kerma colleague reads it and answers here, by the next business day at the latest. If this is about a player's round, add the round ID.";
           const row = { operator_key: s.op, user_email: s.email, kind: "question", priority: "P4", status: "open", label: "Question for the team", reply, question: text, internal: "The assistant could not read this message (AI call failed); a person answers.", data_source: "operator report" };
           if (askFirst(row)) return preview(row, { text }, "A Kerma colleague needs to read this." + PREP);
