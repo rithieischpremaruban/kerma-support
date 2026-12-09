@@ -601,15 +601,19 @@ Deno.serve(async (req) => {
         const { data: used } = await db.from("support_tickets").select("round_id").eq("operator_key", s.op).not("round_id", "is", null);
         const seen = new Set((used ?? []).map((u) => u.round_id));
         const rank = (st: string) => (st === "unpaid" ? 0 : st === "failed" ? 1 : 2);
-        const pick = (rs ?? []).filter((r) => op.demo || !seen.has(r.round_id)).sort((x, y) => rank(x.status) - rank(y.status))[0];
-        return json({ round_id: pick?.round_id ?? null });
+        const cands = (rs ?? []).filter((r) => op.demo || !seen.has(r.round_id)).sort((x, y) => rank(x.status) - rank(y.status)).slice(0, 8);
+        // Prefer a round that ends in a request for the team, so the demo shows the request preview the operator confirms
+        for (const c of cands) {
+          try { const { round } = await getRound(c.round_id); if (round && !(await classify(round)).close) return json({ round_id: c.round_id }); } catch (_) { /* try the next one */ }
+        }
+        return json({ round_id: cands[0]?.round_id ?? null });
       }
       if (a === "mytickets") {
         const { data } = await db.from("support_tickets").select("id, ref, round_id, priority, status, label, question, created_at, updated_at, first_response_due").eq("operator_key", s.op).order("created_at", { ascending: false }).limit(50);
         const ids = (data ?? []).map((t) => t.id);
         const { data: cev } = ids.length ? await db.from("support_ticket_events").select("ticket_id, detail").in("ticket_id", ids).eq("event", "created") : { data: [] };
         const asked = new Map((cev ?? []).map((e) => { const d = (e.detail ?? {}) as { text?: string; title?: string }; return [e.ticket_id, String(d.title || String(d.text ?? "").split("\n")[0] || "")]; }));
-        return json({ tickets: (data ?? []).map((t) => ({ ...t, id: undefined, question: undefined, title: (asked.get(t.id) || t.question || t.label || "Request").replace(/\s+/g, " ").trim().slice(0, 90) })) });
+        return json({ tickets: (data ?? []).map((t) => ({ ...t, id: undefined, question: undefined, title: ((t.round_id && t.label) || asked.get(t.id) || t.question || t.label || "Request").replace(/\s+/g, " ").trim().slice(0, 90) })) });
       }
       if (a === "ticket") {
         const { data: t } = await db.from("support_tickets").select("id, ref, round_id, priority, status, label, reply, owed, currency, created_at, updated_at, closed_at, first_response_due").eq("operator_key", s.op).eq("ref", String(body.ref ?? "")).maybeSingle();
