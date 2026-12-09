@@ -366,6 +366,19 @@ const INTAKE: Record<string, unknown[]> = {
   ],
 };
 // Money, settings and outages: nothing reaches the operator before a person at Kerma approves the answer
+// Answers already in the operator's words are preselected, so they only confirm instead of repeating themselves
+function intakeFor(kind: string, said: string) {
+  const qs = (INTAKE[kind] ?? []).map((q) => ({ ...(q as Record<string, unknown>) }));
+  const t = said.toLowerCase();
+  const pick = (id: string, v: string | null) => { const q = qs.find((x) => x.id === id); if (q && v) q.default = v; };
+  if (kind === "incident") {
+    pick("affected", /\b(all|every|any of (our |the )?players|nobody can|no player|alle|todos|ningún)\b/.test(t) ? "All players" : /\b(several|some|multiple|many|mehrere|varios)\b/.test(t) ? "Several players" : /\b(one|a single|a|this) player\b|\bein spieler\b|\bun jugador\b/.test(t) ? "One player" : null);
+    const m = t.match(/(\d+)\s*(min|minute|minuten|minutos)/), h = t.match(/(\d+)\s*(h|hour|hours|stunde|stunden|hora|horas)\b/);
+    pick("since", m ? (Number(m[1]) <= 15 ? "Just now" : "Within the last hour") : h ? (Number(h[1]) >= 1 ? "Longer than an hour" : null) : /\b(just now|right now|gerade|ahora mismo)\b/.test(t) ? "Just now" : null);
+  }
+  if (kind === "change") pick("when", /\b(today|asap|urgent|heute|hoy|dringend)\b/.test(t) ? "Today" : null);
+  return qs;
+}
 const CRITICAL = new Set(["win_refused", "settled_check", "auto_closed", "change", "incident"]);
 // The answer the assistant proposes for a ticket; a person sends it with one click in Slack or the console
 async function proposeAnswer(t: Record<string, unknown>, detail: Record<string, unknown>, opLabel: string) {
@@ -380,8 +393,11 @@ async function proposeAnswer(t: Record<string, unknown>, detail: Record<string, 
   const out = await claude(`You draft the answer a Kerma Games support colleague will send to an operator (${opLabel}). A person reviews and approves it before it is sent.
 Write 2 to 5 short sentences in English, plain and factual, addressed to the operator. Say what Kerma found and what happens next.
 Never promise money, a credit, a refund, a configuration change or a date as already done: write it as the proposed next step ("we propose", "we will apply it once confirmed"). For a win the operator wallet refused, propose that the operator credits the amount to the player manually, unless the operator said they already did, then confirm nothing more is owed. For a configuration change, restate exactly what will be changed and ask the operator to confirm. For an outage, say an engineer is checking and when the next update comes.
-No greeting line, no sign off, no placeholders in brackets.`, facts, 400);
-  return out ? out.trim().slice(0, 1500) : null;
+No greeting line, no sign off, no placeholders in brackets. At most 5 sentences.`, facts, 700);
+  if (!out) return null;
+  const t2 = out.trim().slice(0, 1500);
+  const end = Math.max(t2.lastIndexOf(". "), t2.lastIndexOf(".\n"), t2.endsWith(".") ? t2.length - 1 : -1);
+  return end > 40 ? t2.slice(0, end + 1) : t2;
 }
 
 // The ticket's parent message in the support channel: summary, proposed answer and buttons. Team replies go in its thread.
@@ -811,7 +827,7 @@ Deno.serve(async (req) => {
         const reply = await say(k.reply, lang);
         const row = { operator_key: s.op, user_email: s.email, kind: k.kind, priority: k.priority, status: "open", label: k.label, reply, draft: answerDraft, question: d.details || text, internal: k.internal + (lang && lang !== "en" ? ` | Language: ${lang}` : ""), data_source: "operator report" };
         const asked = [...history.filter((x) => x.who === "me" && !String(x.text).startsWith("[Sent request]")).slice(-6).map((x) => x.text), text].join("\n");
-        if (askFirst(row)) return preview(row, { text: d.details || text, lang, title: d.title, asked }, plan.reply || PREP.trim(), {}, d, !!plan.reply, INTAKE[d.kind] ?? []);
+        if (askFirst(row)) return preview(row, { text: d.details || text, lang, title: d.title, asked }, plan.reply || PREP.trim(), {}, d, !!plan.reply, intakeFor(d.kind, asked));
         const tk = await open(row, { text, lang });
         await note(tk.ref, row);
         return done({ lang, ticket: tk.ref, priority: row.priority, status: row.status, label: row.label, reply, kind: d.kind, ...(dry ? { draft: answerDraft, title: d.title } : {}) });

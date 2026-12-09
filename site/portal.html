@@ -333,7 +333,7 @@ function previewCard(host,d){
   const c=document.createElement("div");c.className="pv";
   let title=p.title||"",details=p.details||"",editing=false;
   // Questions our team would otherwise ask back; required ones must be answered before sending
-  const Q=p.questions||[],ans={};
+  const Q=p.questions||[],ans={};Q.forEach(q=>{if(q.default)ans[q.id]=q.default;});
   const qHtml=()=>Q.map(q=>'<div class="pv-q"><label>'+esc(q.q)+(q.required?' <b>*</b>':'')+'</label>'+(q.text?'<input data-q="'+esc(q.id)+'" value="'+esc(ans[q.id]||"")+'" maxlength="80">':'<div class="seg" role="radiogroup">'+q.options.map(o=>'<button type="button" role="radio" aria-checked="'+(ans[q.id]===o)+'" data-q="'+esc(q.id)+'" data-v="'+esc(o)+'">'+esc(o)+'</button>').join("")+'</div>')+'</div>').join("");
   const ready=()=>Q.every(q=>!q.required||ans[q.id]);
   const withAnswers=()=>details+Q.filter(q=>ans[q.id]).map(q=>"\n"+q.q.replace(/ \(optional\)$/,"").replace(/\?$/,"")+": "+ans[q.id]).join("");
