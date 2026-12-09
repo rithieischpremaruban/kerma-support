@@ -801,7 +801,8 @@ Deno.serve(async (req) => {
         const pv = v.kind === "win_refused" ? en.replace(/ I've opened a request for you\. Our team answers within ([^.]+) on how the credit is settled\./, " Our team decides how the credit is settled and answers within $1 once you send the request.") + PREP : en + PREP;
         // The preview carries what our team needs without asking back: the round facts Kerma read, plus the operator's answers below
         const nm = (g: string | null) => String(g ?? "unknown game").replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-        const sum = (t: string) => round.tx.filter((x) => x.type === t).reduce((n, x) => n + Number(x.amount || 0), 0);
+        const sum = (re: RegExp) => Math.round(round.tx.filter((x) => re.test(String(x.type))).reduce((n, x) => n + Number(x.amount || 0), 0) * 100) / 100;
+        const refused = round.tx.filter((x) => /deposit|win/i.test(String(x.type)) && x.status === "failed").map((x) => x.answer || "no answer").join(", ");
         const cur = round.tx[0]?.currency ?? "";
         const when = (round.completed_at_bo || round.failed_at_bo || round.created_at_bo || "").replace("T", " ").slice(0, 16);
         const seen = en.split("\nReplay:")[0].replace(/ I've opened a request[^]*$/, "").replace(/ I'm closing[^]*$/, "").trim();
@@ -809,7 +810,8 @@ Deno.serve(async (req) => {
         const pdetails = [
           `Round: ${id}`,
           `Game: ${nm(round.game)}${round.brand ? ` (brand ${round.brand})` : ""}`,
-          `Bet: ${sum("BET")} ${cur} · Win: ${sum("WIN")} ${cur}`,
+          `Bet: ${sum(/withdraw|bet/i)} ${cur} · Win: ${sum(/deposit|win/i)} ${cur}`,
+          ...(refused ? [`Wallet answer on the win: ${refused}`] : []),
           `Round status: ${round.status}${when ? `, ${when} UTC` : ""}`,
           `What Kerma sees: ${seen}`,
           `Replay: ${REPLAY}${id}`,
