@@ -498,6 +498,13 @@ function ticketText(ref: string, t: Record<string, unknown>, opLabel: string) {
   ].filter(Boolean).join("\n");
 }
 
+// Attachment paths sent by an operator: only their own folder, at most 5
+const ownFiles = (f: unknown, op: string) => (Array.isArray(f) ? f : []).map(String).filter((x) => x.startsWith(op + "/") && !x.includes("..")).slice(0, 5);
+async function fileLinks(paths: string[], secs = 3600) {
+  const out: { name: string; url: string }[] = [];
+  for (const p of paths) { const { data } = await db.storage.from("attachments").createSignedUrl(p, secs); if (data?.signedUrl) out.push({ name: p.split("/").pop()!.replace(/^[0-9a-f-]{36}-/, ""), url: data.signedUrl }); }
+  return out;
+}
 // ---------- limits, delivery, SLA ----------
 const LIMIT_USER = 20, LIMIT_OP = 60, WINDOW_MIN = 10;
 async function rateLimit(email: string, op: string) {
@@ -520,6 +527,19 @@ async function deliver(t: Record<string, unknown>, text: string, by: string) {
   if (!r.ok) { console.error("deliver", r.status, (await r.text()).slice(0, 200)); return false; }
   await db.from("support_tickets").update({ delivered_at: new Date().toISOString() }).eq("id", t.id);
   await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: by, event: "delivered", detail: { to: t.user_email } });
+  return true;
+}
+// Short notice emails to the operator (needs your reply). Off unless deliver_mode = on, like answers
+async function notify(t: Record<string, unknown>, subject: string, lead: string, by: string) {
+  if ((await setting("deliver_mode")) !== "on") return false;
+  const key = (Deno.env.get("RESEND_API_KEY") ?? "").trim();
+  if (!key || !t.user_email) return false;
+  const link = `${SITE}/portal?r=${encodeURIComponent(String(t.ref))}`;
+  const esc = (x: string) => x.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c] as string));
+  const html = `<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;max-width:560px;margin:0 auto;padding:28px 22px;color:#1d1d1f"><p style="color:#888;font-size:13px;margin:0 0 6px">Request ${esc(String(t.ref))} · ${esc(String(t.label ?? ""))}</p><p style="font-size:15px;line-height:1.55">${esc(lead)}</p><p style="margin:22px 0"><a href="${link}" style="background:#17171a;color:#fff;text-decoration:none;padding:10px 18px;border-radius:99px;font-size:14px">Open the request</a></p><p style="color:#999;font-size:12px">Kerma Support Center</p></div>`;
+  const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` }, body: JSON.stringify({ from: "Kerma Support <support@kermagames.com>", to: [t.user_email], subject, html, text: `${lead}\n\n${link}` }) });
+  if (!r.ok) { console.error("notify", r.status, (await r.text()).slice(0, 200)); return false; }
+  await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: by, event: "delivered", detail: { to: t.user_email, kind: subject } });
   return true;
 }
 // Half way through the first answer window and nobody has taken the request: ask again, once
@@ -849,6 +869,31 @@ Deno.serve(async (req) => {
       await db.from("support_staff").update({ last_login_at: new Date().toISOString() }).eq("email", email);
       return json({ token: await sign({ email, staff: true, exp: Date.now() + 12 * 3600000 }), staff: { email, name: st.name || email, role: st.role } });
     }
+    if (a === "portal_config") return json({ operator_login: (await setting("operator_login")) === "on" });
+    if (a === "op_code" || a === "op_verify") {
+      if ((await setting("operator_login")) !== "on") return json({ error: "Operator sign in is not switched on yet." }, 403);
+      const email = String(body.email ?? "").trim().toLowerCase();
+      const { data: u } = await db.from("support_users").select("email, name, active, support_operators(key,label,wallets,examples,demo)").eq("email", email).maybeSingle();
+      if (a === "op_code") {
+        const generic = { ok: true, message: "If this address has access, a code is on its way." };
+        if (!u || !u.active) return json(generic);
+        const { count } = await db.from("support_login_codes").select("id", { count: "exact", head: true }).eq("email", email).gte("created_at", new Date(Date.now() - 15 * 60000).toISOString());
+        if ((count ?? 0) >= 3) return json({ error: "Too many codes. Wait 15 minutes and try again." }, 429);
+        const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+        await db.from("support_login_codes").insert({ email, code_hash: await sha(email + ":" + code), expires_at: new Date(Date.now() + 10 * 60000).toISOString() });
+        try { await sendCode(email, code); } catch (e) { console.error("op code", e instanceof Error ? e.message : e); return json({ error: "The code could not be sent. Please try again in a minute." }, 502); }
+        return json(generic);
+      }
+      const code = String(body.code ?? "").replace(/\D/g, "");
+      const { data: c } = await db.from("support_login_codes").select("*").eq("email", email).is("used_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (!c) return json({ error: "This code expired. Ask for a new one." }, 401);
+      if (c.attempts >= 5) return json({ error: "Too many wrong tries. Ask for a new code." }, 429);
+      if (c.code_hash !== await sha(email + ":" + code)) { await db.from("support_login_codes").update({ attempts: c.attempts + 1 }).eq("id", c.id); return json({ error: "That code is not right." }, 401); }
+      await db.from("support_login_codes").update({ used_at: new Date().toISOString() }).eq("id", c.id);
+      if (!u || !u.active) return json({ error: "No access." }, 403);
+      const op = u.support_operators as unknown as { key: string; label: string; wallets: string[] };
+      return json({ token: await sign({ email, op: op.key, exp: Date.now() + 12 * 3600000 }), user: { email, name: u.name }, operator: op, self: true });
+    }
     if (a === "signin") {
       if (!(await staff(req))) return json({ error: "Kerma team sign in needed." }, 401);
       const email = String(body.email ?? "").trim().toLowerCase();
@@ -857,7 +902,7 @@ Deno.serve(async (req) => {
       const op = u.support_operators as unknown as { key: string; label: string; wallets: string[] };
       return json({ token: await sign({ email, op: op.key, exp: Date.now() + 12 * 3600000 }), user: { email, name: u.name }, operator: op });
     }
-    if (a === "ask" || a === "mytickets" || a === "ticket" || a === "eval" || a === "followup" || a === "confirm" || a === "demo_round") {
+    if (a === "ask" || a === "mytickets" || a === "ticket" || a === "eval" || a === "followup" || a === "confirm" || a === "demo_round" || a === "upload" || a === "resolve") {
       const dry = a === "eval";
       let s = await verify(body.token);
       if (dry) {
@@ -874,6 +919,39 @@ Deno.serve(async (req) => {
       if (!s || !s.op) return json({ error: "Your session ended. Please sign in again." }, 401);
       const { data: op } = await db.from("support_operators").select("*").eq("key", s.op).single();
       // Kerma demo: a saved round on this operator's wallets that it has not asked about yet, so the round check can be shown end to end
+      // Attachments: the browser uploads straight to private storage; only this operator's folder is accepted later
+      if (a === "upload") {
+        const name = String(body.name ?? "file").replace(/[^\w.\- ]+/g, "_").slice(-80) || "file";
+        const size = Number(body.size ?? 0), type = String(body.type ?? "");
+        if (!(size > 0 && size <= 10 * 1024 * 1024)) return json({ error: "Files can be up to 10 MB." }, 400);
+        if (!/^(image\/(png|jpe?g|gif|webp)|application\/pdf|text\/(csv|plain)|application\/vnd\.(ms-excel|openxmlformats-officedocument\.spreadsheetml\.sheet))$/.test(type)) return json({ error: "Images, PDF, CSV, Excel or text files only." }, 400);
+        const path = `${s.op}/${crypto.randomUUID()}-${name}`;
+        const { data: u, error } = await db.storage.from("attachments").createSignedUploadUrl(path);
+        if (error || !u) return json({ error: "Upload is not available right now." }, 500);
+        return json({ path, url: u.signedUrl });
+      }
+      if (a === "resolve") {
+        const { data: t } = await db.from("support_tickets").select("*").eq("operator_key", s.op).eq("ref", String(body.ref ?? "")).maybeSingle();
+        if (!t) return json({ error: "Request not found." }, 404);
+        const solved = body.solved === true, now = new Date().toISOString();
+        await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: s.email, event: "client_feedback", detail: { solved } });
+        if (solved) {
+          if (t.status !== "closed") {
+            await db.from("support_tickets").update({ status: "closed", closed_at: now, updated_at: now }).eq("id", t.id);
+            await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: s.email, event: "status", detail: { from: t.status, to: "closed", by: "operator" } });
+            await threadPost(t, `:white_check_mark: ${op.label} marked the request as solved.`);
+            await ticketRefresh(t.ref);
+          }
+          return json({ ok: true, status: "closed" });
+        }
+        const prio = t.priority === "AUTO" ? "P3" : t.priority;
+        const due = new Date(Date.now() + (SLA_MIN[prio] ?? 1440) * 60000).toISOString();
+        await db.from("support_tickets").update({ status: "open", priority: prio, first_response_due: due, first_response_at: null, sla_alerted_at: null, closed_at: null, updated_at: now }).eq("id", t.id);
+        await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: s.email, event: "status", detail: { from: t.status, to: "open", by: "operator", reason: "not solved" } });
+        await threadPost(t, `:leftwards_arrow_with_hook: *${op.label} says this is not solved* and reopened the request.${body.note ? `\n> ${String(body.note).slice(0, 800)}` : ""}`, true);
+        await ticketRefresh(t.ref);
+        return json({ ok: true, status: "open", priority: prio, first_response_due: due });
+      }
       if (a === "demo_round") {
         const wallets = (op.wallets as string[]) ?? [];
         const { data: rs } = await db.from("support_rounds_cache").select("round_id, status").in("wallet", wallets);
@@ -892,21 +970,29 @@ Deno.serve(async (req) => {
         const ids = (data ?? []).map((t) => t.id);
         const { data: cev } = ids.length ? await db.from("support_ticket_events").select("ticket_id, detail").in("ticket_id", ids).eq("event", "created") : { data: [] };
         const asked = new Map((cev ?? []).map((e) => { const d = (e.detail ?? {}) as { text?: string; title?: string }; return [e.ticket_id, String(d.title || String(d.text ?? "").split("\n")[0] || "")]; }));
-        return json({ tickets: (data ?? []).map((t) => ({ ...t, id: undefined, question: undefined, title: ((t.round_id && t.label) || asked.get(t.id) || t.question || t.label || "Request").replace(/\s+/g, " ").trim().slice(0, 90) })) });
+        // Known issues: a confirmed outage (P1 incident) on a game is shown to every operator by game name only
+        const { data: inc } = await db.from("support_tickets").select("question, label, created_at").eq("kind", "incident").eq("priority", "P1").neq("status", "closed").gte("created_at", new Date(Date.now() - 3 * 86400000).toISOString());
+        const known: { game: string; since: string }[] = [];
+        if (inc?.length) {
+          const { data: gs } = await db.from("support_games").select("name");
+          const names = (gs ?? []).map((g) => String(g.name)).filter((n) => n.length > 3).sort((x, y) => y.length - x.length);
+          for (const i of inc) { const said = String(i.question ?? "").toLowerCase(); const g = names.find((n) => said.includes(n.toLowerCase())); if (g && !known.some((k) => k.game === g)) known.push({ game: g, since: i.created_at }); }
+        }
+        return json({ known, tickets: (data ?? []).map((t) => ({ ...t, id: undefined, question: undefined, title: ((t.round_id && t.label) || asked.get(t.id) || t.question || t.label || "Request").replace(/\s+/g, " ").trim().slice(0, 90) })) });
       }
       if (a === "ticket") {
         const { data: t } = await db.from("support_tickets").select("id, ref, round_id, priority, status, label, reply, owed, currency, created_at, updated_at, closed_at, first_response_due, sla_alerted_at").eq("operator_key", s.op).eq("ref", String(body.ref ?? "")).maybeSingle();
         if (!t) return json({ error: "Ticket not found." }, 404);
-        const { data: ev } = await db.from("support_ticket_events").select("at, event, detail").eq("ticket_id", t.id).in("event", ["created", "status", "reply", "client_message", "bot_reply"]).order("at");
+        const { data: ev } = await db.from("support_ticket_events").select("at, event, detail").eq("ticket_id", t.id).in("event", ["created", "status", "reply", "client_message", "bot_reply", "client_feedback"]).order("at");
         const staffReplies = (ev ?? []).filter((e) => e.event === "reply").length;
-        const messages: { who: string; text: string; at: string }[] = [];
+        const messages: { who: string; text: string; at: string; files?: { name: string; url: string }[] }[] = [];
         for (const e of ev ?? []) {
           const d = (e.detail ?? {}) as { text?: string; asked?: string; reply?: string | null };
           if (e.event === "created") {
             if (d.asked || d.text) messages.push({ who: "me", text: String(d.asked || d.text), at: e.at });
             const first = d.reply ?? (staffReplies ? null : t.reply);
             if (first) messages.push({ who: "bot", text: first, at: e.at });
-          } else if (e.event === "client_message" && d.text) messages.push({ who: "me", text: d.text, at: e.at });
+          } else if (e.event === "client_message" && d.text) messages.push({ who: "me", text: d.text, at: e.at, files: await fileLinks(ownFiles((d as { files?: unknown }).files, s.op)) });
           else if (e.event === "bot_reply" && d.text) messages.push({ who: "bot", text: d.text, at: e.at });
           else if (e.event === "reply" && d.text) messages.push({ who: "team", text: d.text, at: e.at });
         }
@@ -915,16 +1001,18 @@ Deno.serve(async (req) => {
         // What the operator typed, kept apart from the request text our team received
         const fd = (firstAsk?.detail ?? {}) as { text?: string; asked?: string; title?: string; answers?: Record<string, string>; confirmed?: boolean };
         const typed = fd.asked || (String(fd.text ?? "").match(/^Operator wrote: (.+)$/m)?.[1] ?? null);
-        const request = { typed, title: fd.title ?? null, details: String(fd.text ?? ""), answers: fd.answers ?? {}, confirmed: !!fd.confirmed, at: firstAsk?.at ?? t.created_at };
-        return json({ messages, request, ticket: { ...t, id: undefined, asked: String((firstAsk?.detail as { text?: string })?.text ?? "") }, round: r, events: (ev ?? []).map((e) => ({ at: e.at, event: e.event, text: e.event === "status" ? `Status changed to ${(e.detail as { to?: string })?.to}` : e.event === "reply" ? (e.detail as { text?: string })?.text : "Request opened" })) });
+        const fb = [...(ev ?? [])].reverse().find((e) => e.event === "client_feedback");
+        const request = { files: await fileLinks(ownFiles((fd as { files?: unknown }).files, s.op)), typed, title: fd.title ?? null, details: String(fd.text ?? ""), answers: fd.answers ?? {}, confirmed: !!fd.confirmed, at: firstAsk?.at ?? t.created_at };
+        return json({ messages, request, feedback: fb ? (fb.detail as { solved?: boolean })?.solved ?? null : null, feedback_at: fb?.at ?? null, ticket: { ...t, id: undefined, asked: String((firstAsk?.detail as { text?: string })?.text ?? "") }, round: r, events: (ev ?? []).map((e) => ({ at: e.at, event: e.event, text: e.event === "status" ? `Status changed to ${(e.detail as { to?: string })?.to}` : e.event === "reply" ? (e.detail as { text?: string })?.text : "Request opened" })) });
       }
       if (!dry) { const lim = await rateLimit(s.email, s.op); if (lim) return json({ error: lim }, 429); }
       if (a === "followup") {
         const { data: t } = await db.from("support_tickets").select("*").eq("operator_key", s.op).eq("ref", String(body.ref ?? "")).maybeSingle();
         if (!t) return json({ error: "Request not found." }, 404);
-        const ftext = String(body.text ?? "").trim().slice(0, 2000);
+        const ffiles = ownFiles(body.files, s.op);
+        const ftext = (String(body.text ?? "").trim() || (ffiles.length ? "Attached " + (ffiles.length === 1 ? "a file" : ffiles.length + " files") : "")).slice(0, 2000);
         if (!ftext) return json({ error: "Write a message first." }, 400);
-        await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: s.email, event: "client_message", detail: { text: ftext } });
+        await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: s.email, event: "client_message", detail: { text: ftext, files: ffiles } });
         const flang = (await understand(ftext, op.label))?.lang;
         const now = new Date().toISOString();
         const fm = ftext.match(UUID);
@@ -957,7 +1045,8 @@ Deno.serve(async (req) => {
         await db.from("support_tickets").update({ status: "open", priority: prio, first_response_due: due, first_response_at: null, sla_alerted_at: null, closed_at: null, updated_at: now }).eq("id", t.id);
         const reply = await say("Thanks, I've added this to your request. A Kerma colleague reads it and answers here.", flang);
         await db.from("support_ticket_events").insert({ ticket_id: t.id, actor: "assistant", event: "bot_reply", detail: { text: reply } });
-        await threadPost(t, `:speech_balloon: *${op.label} wrote*${t.status === "closed" ? " (request reopened)" : ""}:\n> ${ftext.slice(0, 1500).replace(/\n/g, "\n> ")}`, t.status === "closed");
+        const flinks = ffiles.length ? await fileLinks(ffiles, 7 * 86400) : [];
+        await threadPost(t, `:speech_balloon: *${op.label} wrote*${t.status === "closed" ? " (request reopened)" : ""}:\n> ${ftext.slice(0, 1500).replace(/\n/g, "\n> ")}${flinks.length ? "\n:paperclip: " + flinks.map((f) => `<${f.url}|${f.name}>`).join(" · ") : ""}`, t.status === "closed");
         if (t.status === "closed") await ticketRefresh(t.ref);
         return json({ ticket: t.ref, priority: prio, status: "open", label: t.label, reply, first_response_due: due });
       }
@@ -975,7 +1064,7 @@ Deno.serve(async (req) => {
         if (ans.credited === "Yes, already credited") row.internal = `${row.internal ?? ""} | Operator says the player was already credited by hand: nothing more owed, close after a check.`;
         if (CRITICAL.has(String(row.kind))) row.internal = `${row.internal ?? ""} | Critical: answer only after approval.`;
         if (typeof row.reply === "string") row.reply = row.reply.replace(/\s*I've prepared a request for our team below\.[^\n]*$/, "").replace(/ once you send (the request|it)/g, "").trim();
-        const detail = { ...(p.detail ?? {}), asked: String(p.detail?.asked ?? p.detail?.text ?? "") || null, text: details || String(p.detail?.text ?? ""), title: title || null, confirmed: true, answers: ans };
+        const detail = { ...(p.detail ?? {}), files: ownFiles(body.files, s.op), asked: String(p.detail?.asked ?? p.detail?.text ?? "") || null, text: details || String(p.detail?.text ?? ""), title: title || null, confirmed: true, answers: ans };
         // Two operators reporting the same game within 30 minutes is one outage, not two tickets: raise both to P1
         let burst: { ref: string; operator_key: string }[] = [];
         let burstGame = "";
@@ -992,6 +1081,7 @@ Deno.serve(async (req) => {
         if (!row.draft) row.draft = await proposeAnswer(row, detail, String(op.label));
         const tk = await openTicket(row, s.email, detail);
         await ticketPost(tk.ref, row, op.label);
+        if (detail.files.length) { const { data: tf } = await db.from("support_tickets").select("*").eq("ref", tk.ref).maybeSingle(); const fl = await fileLinks(detail.files, 7 * 86400); if (tf) await threadPost(tf, ":paperclip: " + fl.map((f) => `<${f.url}|${f.name}>`).join(" · ")); }
         if (burst.length) {
           for (const b of burst) { await db.from("support_tickets").update({ priority: "P1", updated_at: new Date().toISOString() }).eq("ref", b.ref); await ticketRefresh(b.ref); }
           const { data: me2 } = await db.from("support_tickets").select("*").eq("ref", tk.ref).maybeSingle();
@@ -1032,6 +1122,30 @@ Deno.serve(async (req) => {
         return done({ lang, preview: true, draft, reply: localized ? msg : await say(msg, lang), proposal: { title: (prop?.title || text.split("\n")[0]).replace(/\s+/g, " ").trim().slice(0, 90), details: prop?.details || text, first_answer_min: SLA_MIN[prio] ?? null, waiting: row.status === "waiting_client", questions }, ...extra });
       };
       const PREP = " I've prepared a request for our team below. Check it, edit it if needed, and send it.";
+      // Several round IDs at once: each is checked, the operator gets one table back; only the ones that need a person go to the team
+      const many = [...new Set((text.match(new RegExp(UUID.source, "gi")) ?? []).map((x) => x.toLowerCase()))];
+      if (many.length > 1) {
+        const ids = many.slice(0, 25);
+        const rows: Record<string, unknown>[] = [];
+        for (const id of ids) {
+          try {
+            const { round } = await getRound(id);
+            if (!round) { rows.push({ id, result: "Not found", check: true }); continue; }
+            if (!(op.wallets as string[]).includes(round.wallet)) { rows.push({ id, result: "Not your round", check: false, foreign: true }); continue; }
+            const v = await classify(round);
+            const tx = round.tx ?? [];
+            const bet = tx.filter((x) => x.type === "withdraw").reduce((a2, x) => a2 + Number(x.amount || 0), 0);
+            const dep = [...tx].reverse().find((x) => x.type === "deposit");
+            rows.push({ id, game: round.game, bet, win: dep ? Number(dep.amount) : 0, cur: tx[0]?.currency ?? "", result: v.label, check: !v.close, owed: v.owed ?? null });
+          } catch (_) { rows.push({ id, result: "Could not be read", check: true }); }
+        }
+        const need = rows.filter((r) => r.check);
+        const head = `I checked ${ids.length} rounds${many.length > 25 ? " (the first 25 of " + many.length + ")" : ""}: ${rows.length - need.length - rows.filter((r) => r.foreign).length} are settled correctly${need.length ? `, ${need.length} need a Kerma engineer` : ""}${rows.some((r) => r.foreign) ? `, ${rows.filter((r) => r.foreign).length} do not belong to your account` : ""}.`;
+        if (!need.length) return done({ lang, bulk: rows, reply: await say(head + " Nothing more to do.", lang), label: "Rounds checked", priority: "AUTO" });
+        const row = { operator_key: s.op, user_email: s.email, kind: "manual_check", priority: "P3", status: "open", label: `${need.length} rounds need a check`, reply: "Thanks, a Kerma engineer checks these rounds and answers here.", internal: "Several rounds sent at once; these need a person: " + need.map((r) => `${r.id} (${r.result})`).join(", "), data_source: "bulk check" };
+        const details = need.map((r) => `${r.id}: ${r.result}${r.game ? " · " + r.game : ""}${r.owed ? " · owed " + r.owed + " " + (r.cur ?? "") : ""}`).join("\n");
+        return preview(row, { text: details, asked: text.slice(0, 1500) }, head + PREP, { bulk: rows }, { title: `${need.length} rounds need a check`, details });
+      }
       if (old) {
         const reply = await say(`Thanks, I have round ${old[0]}. It is from Kerma's platform before October 2026, so a Kerma engineer looks it up by hand and answers here with the round history. You don't need to do anything else.`, lang);
         const row = { operator_key: s.op, user_email: s.email, round_id: old[0], kind: "manual_check", priority: "P3", status: "open", label: "Old round, needs a manual check", reply, internal: "Round ID from the platform before RGS V2 (Oct 2026). Look it up in the old records, read only.", data_source: "operator report" };
@@ -1252,6 +1366,7 @@ Deno.serve(async (req) => {
         await db.from("support_tickets").update(patch).eq("id", id);
         if (events.length) await db.from("support_ticket_events").insert(events);
         if (patch.status) await threadPost(t, `:arrows_counterclockwise: Status ${t.status} → ${patch.status} · by ${by} in the console`);
+        if (patch.status === "waiting_client" && !["slack", "telegram"].includes(String(t.channel))) await notify(t, `[${t.ref}] We need a detail from you`, "Our team needs one more detail to continue with your request. Open it and reply there.", by);
         if (patch.assignee) await threadPost(t, `:bust_in_silhouette: Assigned to ${patch.assignee}`);
         if (patch.reply) {
           // A question from the operator's Slack channel is answered there by a person, never through the Support Center
