@@ -218,6 +218,8 @@ footer{display:none}
 <script src="/assets/app.js"></script>
 <script>
 const $=KS.$, esc=KS.esc;
+// Replay links read as a short link, not a three line address
+const linky=t=>esc(t).replace(/(https:\/\/prod-us\.teq-platform\.kerma\.games\/(?:launch|game)\/replay\?[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">Open replay</a>');
 (()=>{const f=document.createElement("link");f.rel="icon";f.href=KS.MARK;document.head.appendChild(f);})();
 let S=null,T=[],timer,current=null,conv=null;
 try{const s=JSON.parse(localStorage.getItem("ks_session")||"null");if(s&&s.exp>Date.now())S=s;}catch(e){}
@@ -240,7 +242,7 @@ function roundCard(r){
   const bet=r.tx.filter(t=>t.type==="withdraw").reduce((a,t)=>a+Number(t.amount||0),0);
   const dep=[...r.tx].reverse().find(t=>t.type==="deposit");
   const cur=(r.tx[0]&&r.tx[0].currency)||"";
-  const out=r.status==="finished"?"Paid":r.status==="failed"?"Bet cancelled":r.status==="started"?"Still running":dep&&Number(dep.amount)>0?"Win not credited":"Loss";
+  const out=r.status==="settled"?(dep&&Number(dep.amount)>0?"Paid":"Loss"):r.status==="finished"?"Paid":r.status==="failed"?"Bet cancelled":r.status==="started"?"Still running":dep&&Number(dep.amount)>0?"Win not credited":"Loss";
   const it=(k,v)=>'<div><span>'+k+"</span><b>"+v+"</b></div>";
   return'<div class="rcard">'+it("Game",esc(gname(r.game)))+it("Bet",KS.num(bet)+" "+esc(cur))+it("Win",KS.num(dep?dep.amount:0)+" "+esc(cur))+it("Result",out)+"</div>"+(r.tx.length?'<details class="rhist"><summary>Round history</summary>'+KS.txTable(r.tx)+"</details>":"");
 }
@@ -317,10 +319,10 @@ async function send(text){
   if(d._status===401){expire();return;}
   if(d.error){bot(esc(d.error));return;}
   if(d.conv)conv=d.conv;
-  if(d.preview){const m=bot(esc(d.reply)+roundCard(d.round));previewCard(m.querySelector(".bd"),d);return;}
+  if(d.preview){const m=bot(linky(d.reply)+roundCard(d.round));previewCard(m.querySelector(".bd"),d);return;}
   const tk=d.ticket&&!d.clarify?{ref:d.ticket,status:d.status,first_response_due:d.first_response_due||(d.status==="open"?new Date(Date.now()+(SLA[d.priority]||0)*60000).toISOString():null)}:null;
   const meta=tk?[state(d.status),eta(tk)?"<span>"+esc(eta(tk))+"</span>":"",follow?"":"<span>Request "+esc(d.ticket)+"</span>"].join(""):"";
-  bot(esc(d.reply)+roundCard(d.round),meta);
+  bot(linky(d.reply)+roundCard(d.round),meta);
   let sg=(d.suggestions||[]).filter(x=>!/where (do|can) i find/i.test(x));
   // Demo: when the assistant asks for a round ID, offer a real saved round so the flow can be shown without one
   const dr=!d.ticket&&!d.round&&/round ?id/i.test(d.reply||"")?await demoRound():null;if(dr)sg=["Here is the round ID: "+dr].concat(sg).slice(0,3);
@@ -339,8 +341,8 @@ function previewCard(host,d){
   const withAnswers=()=>details+Q.filter(q=>ans[q.id]).map(q=>"\n"+q.q.replace(/ \(optional\)$/,"").replace(/\?$/,"")+": "+ans[q.id]).join("");
   const paint=()=>{
     c.innerHTML='<div class="pv-h">Request preview<span>Not sent yet</span></div><div class="pv-b">'+
-      (editing?'<label for="pvt">Title</label><input id="pvt" maxlength="90" value="'+esc(title)+'"><label for="pvd">Details for our team</label><textarea id="pvd" rows="4">'+esc(details)+"</textarea>"
-        :'<label>Title</label><div class="pv-t">'+esc(title)+'</div><label>Details for our team</label><div class="pv-d">'+esc(details)+"</div>")+
+      (editing?'<label for="pvt">Title</label><input id="pvt" maxlength="90" value="'+esc(title)+'"><label for="pvd">Details for our team</label><textarea id="pvd" rows="4">'+linky(details)+"</textarea>"
+        :'<label>Title</label><div class="pv-t">'+esc(title)+'</div><label>Details for our team</label><div class="pv-d">'+linky(details)+"</div>")+
       (c.classList.contains("sent")?"":qHtml())+
       (fa&&!c.classList.contains("sent")?'<div class="pv-f">Our team answers within '+fa+" once you send it.</div>":"")+'</div>'+
       '<div class="pv-a"><button class="go" type="button">Send request</button><button class="sec" type="button">'+(editing?"Done editing":"Edit")+'</button><button class="txt" type="button">Discard</button></div>';
@@ -358,7 +360,7 @@ function previewCard(host,d){
       if(r.error){go.disabled=false;go.textContent="Send request";bot(esc(r.error));return;}
       editing=false;c.classList.add("sent");paint();c.classList.add("sent");c.querySelector(".pv-a").remove();c.querySelector(".pv-h span").textContent="Sent · "+r.ticket;
       const tk={status:r.status,first_response_due:r.first_response_due};
-      bot(esc(r.reply),[state(r.status),eta(tk)?"<span>"+esc(eta(tk))+"</span>":"","<span>Request "+esc(r.ticket)+"</span>"].join(""));
+      bot(linky(r.reply),[state(r.status),eta(tk)?"<span>"+esc(eta(tk))+"</span>":"","<span>Request "+esc(r.ticket)+"</span>"].join(""));
       current=r.ticket;await load();
     };
   };
@@ -379,7 +381,7 @@ async function openTicket(ref){
     if(m.who==="me"){me(m.text);return;}
     const withCard=!cardDone&&r&&m.who==="bot"&&short&&m.text.includes(short);
     if(withCard)cardDone=true;
-    bot(esc(m.text)+(withCard?roundCard(r):""),"",m.who==="team",m.at);
+    bot(linky(m.text)+(withCard?roundCard(r):""),"",m.who==="team",m.at);
   });
   if(!cardDone&&r)bot(roundCard(r));
   [...ch.children].forEach((x,i)=>x.style.animationDelay=Math.min(i*40,240)+"ms");
