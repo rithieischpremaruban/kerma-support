@@ -26,23 +26,41 @@ a.node:active{transform:scale(.98);transition-duration:.1s}
 .nums .num{font-size:30px;font-weight:600;letter-spacing:-.03em}
 .nums p{margin:2px 0 0;font-size:13.5px;color:#48484a}
 @media(max-width:900px){.dia{grid-template-columns:1fr}.arr,.branch{display:none}.dia>*{margin-bottom:12px}.nums{grid-template-columns:1fr}}
+.ovrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.ovneed{display:flex;flex-direction:column;gap:12px}
+.ovh{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.ovh h2,.ovflow h2{margin:0;font-size:20px;letter-spacing:-.02em}.ovh a{font-size:14px;font-weight:600;text-decoration:none}
+#need{display:flex;flex-direction:column;gap:10px}
+.nrow{display:flex;align-items:center;gap:14px;padding:14px;border-radius:12px;background:#f6f5f3;text-decoration:none;color:#17171a;transition:background-color .15s var(--ease)}
+.nrow:hover{background:#efedea}.nrow.p1{background:#feeceb}
+.nrow .nt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.nrow .nt b{font-size:14px}.nrow .nt small{font-size:12px;color:#5e5e66}
+.nrow .due{font-weight:600;white-space:nowrap}
+.ovflow{background:#17171a;color:#fff;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:16px}
+.ovflow ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px;counter-reset:s}
+.ovflow li{counter-increment:s;display:grid;grid-template-columns:28px 1fr;column-gap:14px;row-gap:2px}
+.ovflow li::before{content:counter(s);grid-row:span 2;width:28px;height:28px;border-radius:50%;background:#e37f2a;color:#17171a;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.ovflow li b{font-size:15px}.ovflow li span{font-size:13px;color:#c9c7c2}
+.nums{margin-top:24px}.nums a{box-shadow:none;border:1px solid #e7e5e1}
+@media(max-width:900px){.ovrow{grid-template-columns:1fr}}
 </style><script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/portal*"}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body>
 <script src="/assets/app.js"></script><script>KS.shell("/")</script>
 <main class="wrap">
-  <div class="page-head"><span class="eyebrow">Shadow mode · nothing reaches an operator without Kerma</span><h1>How Kerma Support works</h1></div>
+  <div class="page-head"><h1>Overview</h1><p>Every operator request lands here. The assistant proves what it can; a person approves everything critical.</p></div>
 
-  <div class="dia" role="img" aria-label="An operator asks, the assistant checks, then it answers with proof, opens a ticket for the team, or logs it for Issues">
-    <a class="node" href="/portal" target="_blank" rel="noopener"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg></span><b>Operator asks</b><small>Support Center or Slack</small></a>
-    <span class="arr" aria-hidden="true"></span>
-    <a class="node dark" href="/knowledge"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></span><b>Assistant checks</b><small>Round, game data, knowledge</small></a>
-    <svg class="branch" viewBox="0 0 64 240" preserveAspectRatio="none" aria-hidden="true"><path d="M0 120 C32 120 32 40 64 40"/><path d="M0 120 L64 120"/><path d="M0 120 C32 120 32 200 64 200"/></svg>
-    <div class="outs">
-      <a class="node" href="/console"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><div><b>Answered with proof</b><small>Paid, lost or not taken: closed</small></div></a>
-      <a class="node" href="/console"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v8M12 16v.5"/><circle cx="12" cy="12" r="9"/></svg></span><div><b>Ticket for the team</b><span class="pri"><span class="tag P1">P1 15m</span><span class="tag P2">P2 1h</span><span class="tag P3">P3 4h</span><span class="tag P4">P4 1d</span></span></div></a>
-      <a class="node" href="/issues"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span><div><b>Logged for Issues</b><small>By game and problem</small></div></a>
-    </div>
+  <div class="ovrow">
+    <section class="card ovneed" aria-label="Needs you now">
+      <div class="ovh"><h2>Needs you now</h2><a href="/console">All tickets</a></div>
+      <div id="need"><span class="sk h40"></span><span class="sk h40"></span><span class="sk h40"></span></div>
+    </section>
+    <section class="ovflow" aria-label="How a request is handled">
+      <h2>How a request is handled</h2>
+      <ol>
+        <li><b>The operator asks</b><span>In the Support Center, their Slack channel or Telegram group.</span></li>
+        <li><b>The assistant checks the data</b><span>Round, game data and knowledge. It never changes anything.</span></li>
+        <li><b>Proven, or handed to a person</b><span>When the numbers add up it answers with proof. Money, settings and outages wait for approval in Slack.</span></li>
+      </ol>
+    </section>
   </div>
 
   <div class="nums">
@@ -55,9 +73,13 @@ a.node:active{transform:scale(.98);transition-duration:.1s}
 const $=KS.$,set=(id,v,l)=>{$("#n"+id).textContent=v;if(l)$("#l"+id).textContent=l};
 KS.gate(async()=>{
   const [c,i,k]=await Promise.all([KS.staffApi({action:"console"}),KS.staffApi({action:"issues"}),KS.staffApi({action:"kb_list"})]);
-  if(c.error)set(1,"·",c.error);else{const open=(c.tickets||[]).filter(t=>t.status!=="closed"),need=open.filter(t=>["P1","P2","P3"].includes(t.priority)).length;set(1,open.length,need?"open tickets, "+need+" need a person":"open tickets");}
+  if(c.error){set(1,"·",c.error);$("#need").innerHTML='<div class="empty">'+KS.esc(c.error)+"</div>";}else{const open=(c.tickets||[]).filter(t=>t.status!=="closed"),need=open.filter(t=>["P1","P2","P3"].includes(t.priority)).length;set(1,open.length,need?"open tickets, "+need+" need a person":"open tickets");
+    // The three open requests with the soonest deadline
+    const top=open.filter(t=>t.status==="open").sort((x,y)=>new Date(x.first_response_due||8e15)-new Date(y.first_response_due||8e15)).slice(0,3);
+    $("#need").innerHTML=top.length?top.map(t=>'<a class="nrow'+(t.priority==="P1"?" p1":"")+'" href="/console?t='+encodeURIComponent(t.ref)+'">'+KS.prio(t.priority)+'<span class="nt"><b>'+KS.esc(t.label)+(t.owed?" · "+KS.num(t.owed)+" "+KS.esc(t.currency):"")+'</b><small>'+KS.esc(t.operator_key)+" · "+KS.esc(t.ref)+"</small></span>"+KS.due(t.first_response_due,t.status)+"</a>").join(""):'<div class="empty"><b>All clear</b>No request waits for a person.</div>';
+    if(KS.navCount)KS.navCount("/console",open.filter(t=>t.status==="open").length);}
   if(i.error)set(2,"·",i.error);else{const since=new Date(Date.now()-30*864e5).toISOString().slice(0,10);const REQ=["Brand setup","RTP or exposure setting","Game catalogue or game IDs"];set(2,(i.issues||[]).filter(x=>x.reported_on>=since&&!REQ.includes(x.issue_type)).length);}
-  if(k.error)set(3,"·",k.error);else set(3,(k.entries||[]).filter(e=>!e.active&&(e.tags||[]).includes("review")).length);
+  if(k.error)set(3,"·",k.error);else{const n=(k.entries||[]).filter(e=>!e.active&&(e.tags||[]).includes("review")).length;set(3,n);if(KS.navCount)KS.navCount("/knowledge",n);}
 });
 </script>
 </body></html>
