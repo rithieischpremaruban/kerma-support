@@ -403,6 +403,8 @@ function intakeFor(kind: string, said: string) {
     const m = t.match(/(\d+)\s*(min|minute|minuten|minutos)/), h = t.match(/(\d+)\s*(h|hour|hours|stunde|stunden|hora|horas)\b/);
     pick("since", m ? (Number(m[1]) <= 15 ? "Just now" : "Within the last hour") : h ? (Number(h[1]) >= 1 ? "Longer than an hour" : null) : /\b(just now|right now|gerade|ahora mismo)\b/.test(t) ? "Just now" : null);
   }
+  // The brand question only when the request does not already say which brands
+  if (kind === "change" && /\b(all (our |the )?brands|brands?:|brand id|todas las marcas|alle marken)\b/.test(t)) return qs.filter((q) => q.id !== "brand").map((q) => (q.id === "when" && /\b(today|asap|urgent|heute|hoy|dringend)\b/.test(t) ? { ...q, default: "Today" } : q));
   if (kind === "change") pick("when", /\b(today|asap|urgent|heute|hoy|dringend)\b/.test(t) ? "Today" : null);
   return qs;
 }

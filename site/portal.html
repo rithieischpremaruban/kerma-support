@@ -87,7 +87,7 @@ footer{display:none}
 .pv-h{display:flex;align-items:center;gap:8px;padding:11px 14px;background:#fafafa;border-bottom:1px solid var(--line);font-size:13px;font-weight:600}
 .pv-h span{margin-left:auto;font-weight:500;font-size:12px;color:#a35208;background:#fff3e6;border-radius:980px;padding:2px 9px}
 .pv-b{padding:12px 14px 4px}
-.pv-b label{display:block;font-size:11.5px;color:var(--ink3);margin:0 0 3px}
+.pv-b label{display:block;font-size:12px;font-weight:500;color:#52525b;margin:0 0 4px}
 .pv-t{font-size:15px;font-weight:600;margin-bottom:10px;line-height:1.4}
 .pv-d{font-size:14px;color:var(--ink2);white-space:pre-wrap;margin-bottom:10px;line-height:1.5}
 .pv-b input,.pv-b textarea{width:100%;border:0;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line2);padding:9px 11px;font-size:14px;outline:0;margin-bottom:10px;background:#fff}
@@ -173,7 +173,7 @@ footer{display:none}
 .track li.now b{color:var(--ink)}
 .track li.now span{color:var(--ink2)}
 .track li.need i{border-color:#5b3fb5;background:#5b3fb5;animation-name:km-breathe-v}
-.track li.late span{color:#b4391b}
+.track li.late span{color:#b45309}
 @keyframes km-breathe{0%{box-shadow:0 0 0 0 rgba(242,107,29,.35)}70%{box-shadow:0 0 0 7px rgba(242,107,29,0)}100%{box-shadow:0 0 0 0 rgba(242,107,29,0)}}
 @keyframes km-breathe-v{0%{box-shadow:0 0 0 0 rgba(91,63,181,.35)}70%{box-shadow:0 0 0 7px rgba(91,63,181,0)}100%{box-shadow:0 0 0 0 rgba(91,63,181,0)}}
 @media(max-width:620px){.track{grid-template-columns:1fr;gap:12px}}
@@ -265,15 +265,16 @@ a.fchip:hover{background:rgba(0,0,0,.1)}
 .acct .nm small span{overflow:hidden;text-overflow:ellipsis}
 .dtag{font-style:normal;font-size:10.5px;font-weight:600;letter-spacing:.02em;color:#b4500f;background:#fff1e5;border-radius:5px;padding:1px 5px;flex:none}
 .acct .chev{width:15px;height:15px;color:#8e8e96;flex:none}
-.menu{position:absolute;left:8px;right:8px;bottom:calc(100% - 2px);background:#fff;border-radius:14px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 18px 50px rgba(0,0,0,.16);padding:8px;z-index:60;transform-origin:50% 100%}
+.menu{position:absolute;left:8px;bottom:calc(100% + 4px);width:248px;background:#fff;border-radius:14px;box-shadow:0 0 0 1px rgba(0,0,0,.07),0 1px 2px rgba(0,0,0,.04),0 14px 36px rgba(0,0,0,.12);padding:6px;z-index:60;transform-origin:20% 100%}
+.mhead{padding:8px 8px 6px}.mhead b{display:block;font-size:13.5px;font-weight:600}.mhead small{display:block;font-size:12px;color:#71717a;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .menu.in{animation:km-menu .22s var(--spring) both}
 @keyframes km-menu{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}
-.mlab{font-size:11.5px;font-weight:600;color:#6e6e76;padding:6px 8px 6px}
+.mlab{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#8a8a92;padding:8px 8px 6px}
 .seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:#f2f2f4;border-radius:9px;padding:2px;margin:0 4px 4px}
 .seg3 button{border:0;background:none;font:inherit;font-size:12px;padding:6px 0;border-radius:7px;cursor:pointer;color:#55555c;transition:background-color .15s,color .15s}
 .seg3 button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .msep{height:1px;background:var(--line);margin:6px 4px}
-.mi{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;font:inherit;font-size:13.5px;color:var(--ink);text-decoration:none;padding:8px;border-radius:8px;cursor:pointer;text-align:left}
+.mi{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;font:inherit;font-size:13.5px;font-weight:450;color:var(--ink);text-decoration:none;padding:8px;border-radius:8px;cursor:pointer;text-align:left}
 .mi:hover{background:#f4f4f5}
 .mi svg{width:16px;height:16px;color:#6e6e76;flex:none}
 #demoblock .chips{display:flex;flex-wrap:wrap;gap:5px;padding:0 6px 6px}
@@ -283,10 +284,16 @@ a.fchip:hover{background:rgba(0,0,0,.1)}
 .req .t2{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:#5f5f66;margin-top:3px;font-variant-numeric:tabular-nums}
 .req .t2 i{width:6px;height:6px;border-radius:50%;flex:none;background:currentColor}
 .req .t2 code{font:500 11px/1 ui-monospace,"SF Mono",Menlo,monospace;color:#55555c;background:rgba(0,0,0,.05);border-radius:4px;padding:2px 4px}
-.req .t2.late{color:#c2410c}.req .t2.ontime{color:#b45309}.req .t2.need{color:#6d28d9}.req .t2.done{color:#5f5f66}
+.req .t2.late{color:#b45309}.req .t2.ontime{color:#3f3f46}.req .t2.ontime i{background:#22a06b}.req .t2.need{color:#6d28d9}.req .t2.done{color:#5f5f66}
 .req.need .t2{color:#6d28d9}
 .grp{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#7c7c84}
-</style></head>
+@font-face{font-family:"Geist Variable";src:url(/assets/fonts/geist.woff2) format("woff2-variations");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Geist Variable";src:url(/assets/fonts/geist-ext.woff2) format("woff2-variations");font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Geist Mono Variable";src:url(/assets/fonts/geist-mono.woff2) format("woff2-variations");font-weight:100 900;font-display:swap}
+body,button,input,textarea,select{font-family:"Geist Variable","Geist",-apple-system,"SF Pro Text",system-ui,sans-serif;font-feature-settings:"ss01","cv11"}
+code,.req .t2 code,.bulk code{font-family:"Geist Mono Variable","Geist Mono",ui-monospace,"SF Mono",monospace}
+</style>
+<link rel="preload" href="/assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin></head>
 <body>
 <main>
   <section class="oplogin" id="oplogin" hidden>
@@ -312,13 +319,15 @@ a.fchip:hover{background:rgba(0,0,0,.1)}
       <nav class="reqs" id="tickets"><div class="skl" aria-busy="true" aria-label="Loading" style="padding:8px 10px"><span class="sk w80"></span><span class="sk w45"></span><span class="sk w80" style="margin-top:18px"></span><span class="sk w45"></span><span class="sk w60" style="margin-top:18px"></span><span class="sk w30"></span></div></nav>
       <div class="side-foot">
         <div class="menu" id="acctm" role="menu" hidden>
+          <div class="mhead"><b id="mname"></b><small id="mmail"></small></div>
+          <div class="msep"></div>
           <div class="mlab" data-t="Language">Language</div>
           <div class="seg3" id="langseg"><button type="button" data-l="en">English</button><button type="button" data-l="es">Español</button><button type="button" data-l="pt">Português</button></div>
           <div class="msep"></div>
           <button class="mi" type="button" id="exp" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></svg><span data-t="Download requests (CSV)">Download requests (CSV)</span></button>
-          <div id="demoblock"><div class="msep"></div><div class="mlab" data-t="Kerma only · try a message">Kerma only · try a message</div><span class="chips" id="examples"></span>
+          <div id="demoblock"><div class="msep"></div><div class="mlab">Kerma team</div>
             <button class="mi" type="button" id="out" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>Switch operator</button>
-            <a class="mi" href="/console" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Back office</a></div>
+            <a class="mi" href="/console" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Back office</a><span class="chips" id="examples" hidden></span></div>
           <button class="mi" type="button" id="signout" role="menuitem" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h3.5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H14M10 16l4-4-4-4M14 12H4.5"/></svg><span data-t="Sign out">Sign out</span></button>
         </div>
         <button class="acct" id="acct" type="button" aria-haspopup="menu" aria-expanded="false">
@@ -393,14 +402,15 @@ function roundCard(r){
   if(!r||!r.tx)return"";
   const bet=r.tx.filter(t=>t.type==="withdraw").reduce((a,t)=>a+Number(t.amount||0),0);
   const dep=[...r.tx].reverse().find(t=>t.type==="deposit");
-  const cur=(r.tx[0]&&r.tx[0].currency)||"";
+  const cur=curName((r.tx[0]&&r.tx[0].currency)||"");
   const out=r.status==="settled"?(dep&&Number(dep.amount)>0?"Paid":"Loss"):r.status==="finished"?"Paid":r.status==="failed"?"Bet cancelled":r.status==="started"?"Still running":dep&&Number(dep.amount)>0?"Win not credited":"Loss";
   const it=(k,v)=>'<div><span>'+k+"</span><b>"+v+"</b></div>";
   return'<div class="rcard">'+it(L("Game"),esc(gname(r.game)))+it(L("Bet"),KS.num(bet)+" "+esc(cur))+it(L("Win"),KS.num(dep?dep.amount:0)+" "+esc(cur))+it(L("Result"),esc(L(out)))+"</div>"+(r.tx.length?'<details class="rhist"><summary>'+L("Round history")+'</summary>'+KS.txTable(r.tx)+"</details>":"");
 }
+const curName=c=>String(c||"").replace(/^[A-Z0-9]+_(SC|GC)$/,"$1");
 const when=t=>new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"UTC"})+" UTC";
 
-function setFresh(on){$("#mainc").classList.toggle("fresh",on);}
+function setFresh(on){$("#mainc").classList.toggle("fresh",on);if(!on&&!current&&!$("#ttl").innerHTML)$("#ttl").innerHTML="<b>"+esc(L("New request"))+"</b>";}
 function me(text){const d=document.createElement("div");d.className="m-me";d.textContent=text;$("#chat").appendChild(d);scroll();return d;}
 function bot(html,meta,team,at){
   const d=document.createElement("div");d.className="m-bot"+(team?" team":"");
@@ -418,7 +428,7 @@ function suggest(list,prefill){
 }
 function fill(t){const i=$("#inp");i.value=t;grow();i.focus();i.setSelectionRange(t.length,t.length);}
 function header(t){
-  if(!t){$("#ttl").innerHTML="";$("#teta").innerHTML="";$("#inp").placeholder=L("Describe the issue or paste a round ID");return;}
+  if(!t){$("#ttl").innerHTML=$("#mainc").classList.contains("fresh")?"":"<b>"+esc(L("New request"))+"</b>";$("#teta").innerHTML="";$("#inp").placeholder=L("Describe the issue or paste a round ID");return;}
   $("#ttl").innerHTML="<b>"+esc(t.title||t.label||"Request")+"</b>"+'<span class="ref">'+esc(t.ref)+"</span>";
   $("#teta").innerHTML=t.status!=="closed"?'<button class="solve" type="button">'+esc(L("Mark as solved"))+"</button>":"";
   const sb=$("#teta .solve");if(sb)sb.onclick=()=>resolve(t.ref,true);
@@ -441,7 +451,7 @@ function render(){
   if(!S)return;
   const name=S.operator.label;
   $("#signout").hidden=!S.self;$("#demoblock").hidden=!!S.self;$("#dtag").hidden=!!S.self;
-  $("#opname").textContent=name;$("#who").textContent=S.user.email;$("#ini").textContent=name.slice(0,1).toUpperCase();
+  $("#opname").textContent=name;$("#mname").textContent=name;$("#mmail").textContent=S.user.email;$("#who").textContent=S.user.email;$("#ini").textContent=name.slice(0,1).toUpperCase();
   $("#hi").textContent=L("Hi {n}, what happened?",{n:name});
   demoChips();
   scenarios();newConversation();load();timer=setInterval(load,30000);
@@ -552,7 +562,7 @@ function tracker(t,sentAt,answeredAt){
   else if(st==="closed")sub2=answeredAt?L("Answered {t}",{t:dayhm(answeredAt)}):"";
   else if(st==="waiting_client")sub2=L("Add the missing detail below");
   else if(answeredAt)sub2=L("Answered {t}",{t:dayhm(answeredAt)});
-  else if(t.first_response_due){const l=left(t.first_response_due);sub2=l?L("First answer by {t}",{t:hm(t.first_response_due)})+" · "+l:L("Taking longer than planned")+(t.sla_alerted_at?" · "+L("our team has been alerted"):"");}
+  else if(t.first_response_due){const l=left(t.first_response_due);sub2=l?L("First answer by {t}",{t:hm(t.first_response_due)})+" · "+l:L("Taking longer than planned");}
   const late=st==="open"&&!answeredAt&&t.first_response_due&&!left(t.first_response_due);
   const steps=[[L("Sent"),dayhm(sentAt),"done"],[s2,sub2,st==="closed"?"done":(st==="waiting_client"?"now need":late?"now late":"now")],[L("Solved"),st==="closed"&&t.closed_at?dayhm(t.closed_at):"",st==="closed"?"done":""]];
   return'<ol class="track" aria-label="Request status">'+steps.map(([a,b,c])=>'<li class="'+c+'"><i aria-hidden="true"></i><b>'+esc(a)+"</b>"+(b?"<span>"+esc(b)+"</span>":"")+"</li>").join("")+"</ol>";
@@ -673,7 +683,7 @@ function exportCsv(){
 function bulkTable(rows){
   if(!rows||!rows.length)return"";
   const n=v=>v==null?"":KS.num(v);
-  return'<div class="bulk"><table><thead><tr><th>'+esc(L("Round"))+"</th><th>"+esc(L("Game"))+'</th><th class="r">'+esc(L("Bet"))+'</th><th class="r">'+esc(L("Win"))+"</th><th>"+esc(L("Result"))+"</th></tr></thead><tbody>"+rows.map(r=>'<tr class="'+(r.foreign?"fx":r.check?"ck":"ok")+'"><td><code>'+esc(String(r.id).slice(0,8))+"</code></td><td>"+esc(r.game?gname(r.game):"")+'</td><td class="r">'+(r.bet!=null?n(r.bet)+" "+esc(r.cur||""):"")+'</td><td class="r">'+(r.win!=null?n(r.win)+" "+esc(r.cur||""):"")+"</td><td><i></i>"+esc(r.foreign?L("Not your round"):r.result||"")+"</td></tr>").join("")+"</tbody></table></div>";
+  return'<div class="bulk"><table><thead><tr><th>'+esc(L("Round"))+"</th><th>"+esc(L("Game"))+'</th><th class="r">'+esc(L("Bet"))+'</th><th class="r">'+esc(L("Win"))+"</th><th>"+esc(L("Result"))+"</th></tr></thead><tbody>"+rows.map(r=>'<tr class="'+(r.foreign?"fx":r.check?"ck":"ok")+'"><td><code>'+esc(String(r.id).slice(0,8))+"</code></td><td>"+esc(r.game?gname(r.game):"")+'</td><td class="r">'+(r.bet!=null?n(r.bet)+" "+esc(curName(r.cur)):"")+'</td><td class="r">'+(r.win!=null?n(r.win)+" "+esc(curName(r.cur)):"")+"</td><td><i></i>"+esc(r.foreign?L("Not your round"):r.result||"")+"</td></tr>").join("")+"</tbody></table></div>";
 }
 // ---------- attachments ----------
 let FILES=[];
