@@ -895,7 +895,7 @@ Deno.serve(async (req) => {
         return json({ tickets: (data ?? []).map((t) => ({ ...t, id: undefined, question: undefined, title: ((t.round_id && t.label) || asked.get(t.id) || t.question || t.label || "Request").replace(/\s+/g, " ").trim().slice(0, 90) })) });
       }
       if (a === "ticket") {
-        const { data: t } = await db.from("support_tickets").select("id, ref, round_id, priority, status, label, reply, owed, currency, created_at, updated_at, closed_at, first_response_due").eq("operator_key", s.op).eq("ref", String(body.ref ?? "")).maybeSingle();
+        const { data: t } = await db.from("support_tickets").select("id, ref, round_id, priority, status, label, reply, owed, currency, created_at, updated_at, closed_at, first_response_due, sla_alerted_at").eq("operator_key", s.op).eq("ref", String(body.ref ?? "")).maybeSingle();
         if (!t) return json({ error: "Ticket not found." }, 404);
         const { data: ev } = await db.from("support_ticket_events").select("at, event, detail").eq("ticket_id", t.id).in("event", ["created", "status", "reply", "client_message", "bot_reply"]).order("at");
         const staffReplies = (ev ?? []).filter((e) => e.event === "reply").length;
@@ -912,7 +912,11 @@ Deno.serve(async (req) => {
         }
         const { data: r } = t.round_id ? await db.from("support_rounds_cache").select("game, brand, status, tx").eq("round_id", t.round_id).maybeSingle() : { data: null };
         const firstAsk = (ev ?? []).find((e) => e.event === "created");
-        return json({ messages, ticket: { ...t, id: undefined, asked: String((firstAsk?.detail as { text?: string })?.text ?? "") }, round: r, events: (ev ?? []).map((e) => ({ at: e.at, event: e.event, text: e.event === "status" ? `Status changed to ${(e.detail as { to?: string })?.to}` : e.event === "reply" ? (e.detail as { text?: string })?.text : "Request opened" })) });
+        // What the operator typed, kept apart from the request text our team received
+        const fd = (firstAsk?.detail ?? {}) as { text?: string; asked?: string; title?: string; answers?: Record<string, string>; confirmed?: boolean };
+        const typed = fd.asked || (String(fd.text ?? "").match(/^Operator wrote: (.+)$/m)?.[1] ?? null);
+        const request = { typed, title: fd.title ?? null, details: String(fd.text ?? ""), answers: fd.answers ?? {}, confirmed: !!fd.confirmed, at: firstAsk?.at ?? t.created_at };
+        return json({ messages, request, ticket: { ...t, id: undefined, asked: String((firstAsk?.detail as { text?: string })?.text ?? "") }, round: r, events: (ev ?? []).map((e) => ({ at: e.at, event: e.event, text: e.event === "status" ? `Status changed to ${(e.detail as { to?: string })?.to}` : e.event === "reply" ? (e.detail as { text?: string })?.text : "Request opened" })) });
       }
       if (!dry) { const lim = await rateLimit(s.email, s.op); if (lim) return json({ error: lim }, 429); }
       if (a === "followup") {
@@ -970,7 +974,8 @@ Deno.serve(async (req) => {
         if (row.kind === "change") row.priority = ans.when === "Today" ? "P3" : "P4";
         if (ans.credited === "Yes, already credited") row.internal = `${row.internal ?? ""} | Operator says the player was already credited by hand: nothing more owed, close after a check.`;
         if (CRITICAL.has(String(row.kind))) row.internal = `${row.internal ?? ""} | Critical: answer only after approval.`;
-        const detail = { ...(p.detail ?? {}), text: details || String(p.detail?.text ?? ""), title: title || null, confirmed: true, answers: ans };
+        if (typeof row.reply === "string") row.reply = row.reply.replace(/\s*I've prepared a request for our team below\.[^\n]*$/, "").replace(/ once you send (the request|it)/g, "").trim();
+        const detail = { ...(p.detail ?? {}), asked: String(p.detail?.asked ?? p.detail?.text ?? "") || null, text: details || String(p.detail?.text ?? ""), title: title || null, confirmed: true, answers: ans };
         // Two operators reporting the same game within 30 minutes is one outage, not two tickets: raise both to P1
         let burst: { ref: string; operator_key: string }[] = [];
         let burstGame = "";
