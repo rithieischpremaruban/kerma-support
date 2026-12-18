@@ -96,8 +96,7 @@ async function roundFromService(id: string): Promise<{ round: Round | null; note
       tx: [{ type: "withdraw", amount: Number(d.bet ?? 0), currency: cur, status: "finished", answer: null }, { type: "deposit", amount: Number(d.win ?? 0), currency: cur, status: "finished", answer: null }],
       source: "kerma data", balance_before: Number(steps[0]?.balance_before), balance_after: Number(steps[steps.length - 1]?.balance_after),
     };
-    const { balance_before: _b, balance_after: _a, ...cache } = round;
-    await db.from("support_rounds_cache").upsert({ ...cache, read_at: new Date().toISOString() });
+    await db.from("support_rounds_cache").upsert({ ...round, balance_before: Number.isFinite(round.balance_before) ? round.balance_before : null, balance_after: Number.isFinite(round.balance_after) ? round.balance_after : null, read_at: new Date().toISOString() });
     return { round, note: "" };
   } catch (e) { return { round: null, note: "kerma data off: " + (e instanceof Error ? e.message : String(e)).slice(0, 80) }; }
 }
@@ -121,7 +120,9 @@ async function getRound(id: string) {
     note += /Cannot query field/.test(m) ? "live blocked: no gameplay permission" : "live off: " + m.slice(0, 100);
   }
   const { data } = await db.from("support_rounds_cache").select("*").eq("round_id", id).maybeSingle();
-  return { round: (data as Round) ?? null, source: data ? `snapshot (${note})` : note };
+  // A missing balance must stay missing: null would read as 0 and could fake a matching payout
+  const row = data ? { ...data, balance_before: data.balance_before == null ? undefined : Number(data.balance_before), balance_after: data.balance_after == null ? undefined : Number(data.balance_after) } as Round : null;
+  return { round: row, source: data ? `snapshot (${note})` : note };
 }
 
 
@@ -287,11 +288,18 @@ async function burst(r: Round) {
   return count ?? 0;
 }
 type Verdict = { kind: string; priority: string; label: string; close: boolean; reply: string; internal?: string; owed?: number; currency?: string; incident?: string };
-const REPLAY = "https://prod-us.teq-platform.kerma.games/game/replay?roundId=";
+// Replay link in the format the Kerma RNG team sends operators (launch/replay with rgs, provider, game, wallet, operator)
+function replayUrl(r: { round_id: string; game?: string | null; wallet?: string | null; operator?: string | null }) {
+  const q = new URLSearchParams({ rgs: "kerma", provider: "kerma-games", roundId: r.round_id });
+  if (r.game) q.set("game", r.game);
+  if (r.wallet) q.set("wallet", r.wallet);
+  if (r.operator) q.set("operator", r.operator);
+  return `https://prod-us.teq-platform.kerma.games/launch/replay?${q.toString()}`;
+}
 // Every round answer carries the replay link: operators ask for it in almost every round check
 async function classify(r: Round): Promise<Verdict> {
   const v = await verdict(r);
-  if (r.status !== "started") v.reply += `\nReplay: ${REPLAY}${r.round_id}`;
+  if (r.status !== "started") v.reply += `\nReplay: ${replayUrl(r)}`;
   return v;
 }
 async function verdict(r: Round): Promise<Verdict> {
@@ -613,7 +621,7 @@ async function channelQuestion(op: Record<string, unknown>, ev: Record<string, s
   let row: Record<string, unknown> | null = null;
   for (const id of rounds) {
     const { round, source } = await getRound(id);
-    if (!round) { parts.push(`Round ${id.slice(0, 8)}: we are checking it by hand and come back to you here.`); row = row ?? { kind: "manual_check", priority: "P3", label: "Round needs a manual check", internal: `Not readable automatically (${source}). Check it by hand. Replay: ${REPLAY}${id}`, round_id: id, data_source: source }; continue; }
+    if (!round) { parts.push(`Round ${id.slice(0, 8)}: we are checking it by hand and come back to you here.`); row = row ?? { kind: "manual_check", priority: "P3", label: "Round needs a manual check", internal: `Not readable automatically (${source}). Check it by hand. Replay: ${replayUrl({ round_id: id })}`, round_id: id, data_source: source }; continue; }
     if (!(op.wallets as string[]).includes(round.wallet)) { parts.push(`Round ${id.slice(0, 8)}: this round is not on your account, so we can't share details.`); continue; }
     const v = await classify(round);
     v.reply = v.reply.replace(/, so I'm closing this conversation/g, "").replace(/ The full round history is in the ticket( as proof)?[.;]( I'm closing this conversation\.)?/g, "").replace(/ I've opened a request for you\. Our team answers within [^.]+\./, "").replace(/ I'm closing this conversation; reply here if the player[^.]*\./, "");
@@ -1100,7 +1108,7 @@ Deno.serve(async (req) => {
           ...(refused ? [`Wallet answer on the win: ${refused}`] : []),
           `Round status: ${round.status}${when ? `, ${when} UTC` : ""}`,
           `What Kerma sees: ${seen}`,
-          `Replay: ${REPLAY}${id}`,
+          `Replay: ${replayUrl(round)}`,
           `Operator wrote: ${text.replace(/\s+/g, " ").trim().slice(0, 300)}`,
         ].join("\n");
         const questions = [
