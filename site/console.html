@@ -26,13 +26,16 @@
 </aside>
 <script>
 const $=KS.$,esc=KS.esc;
-let D={tickets:[],rounds:[],events:[]},F="needs",Q="",cur=null,timer;
+let D={tickets:[],rounds:[],events:[]},F="needs",Q="",cur=null,timer,OPN={};
+const opName=k=>OPN[k]||k;
 const FILTERS=[["needs","Needs a person"],["review","Answers to review"],["open","Open"],["waiting_client","Waiting for client"],["auto","Answered by assistant"],["closed","Closed"],["all","All"]];
 const me=()=>(KS.staff&&KS.staff.name)||"Kerma ops";
 FILTERS.forEach(([k,l])=>{const b=document.createElement("button");b.className="chip";b.dataset.k=k;b.onclick=()=>{F=k;draw()};$("#filters").appendChild(b)});
 const CRIT=["win_refused","settled_check","auto_closed","change","incident"];
 const match=t=>{if(F==="review")return t.status!=="closed"&&(t.kind==="faq_draft"||t.kind==="question");if(F==="needs")return t.status!=="closed"&&(t.priority==="P1"||t.priority==="P2"||t.priority==="P3"||t.kind==="faq_draft"||t.kind==="question");if(F==="auto")return t.priority==="AUTO";if(F==="all")return true;return t.status===F};
 async function load(){
+  // Operator names instead of keys (demo shows as Demo Casino)
+  if(!Object.keys(OPN).length){KS.staffApi({action:"ops_list"}).then(o=>{if(!o.error){(o.operators||[]).forEach(x=>OPN[x.key]=x.label);draw();}});}
   const d=await KS.staffApi({action:"console"});
   if(d.error){$("#list").innerHTML='<div class="alert">'+esc(d.error)+"</div>";return;}
   D=d;draw();stats();
@@ -65,7 +68,7 @@ function open(t){
   const wd=r?(r.tx||[]).filter(x=>x.type==="withdraw").reduce((a,x)=>a+Number(x.amount||0),0):0,dp=r?[...(r.tx||[])].reverse().find(x=>x.type==="deposit"):null,cu=r&&r.tx&&r.tx[0]?r.tx[0].currency:"";
   const wans=dp&&dp.answer&&dp.answer!=="ok"?dp.answer:null;
   const tiles=r?'<div class="tiles"><div><span>Bet</span><b>'+KS.num(wd)+" "+esc(cu)+'</b></div><div><span>Win</span><b>'+KS.num(dp?dp.amount:0)+" "+esc(cu)+'</b></div><div class="'+(wans?"bad":"")+'"><span>'+(wans?"Wallet said":"Wallet")+'</span><b>'+esc(wans?String(wans).replace(/_/g," ").toLowerCase():(dp&&dp.status==="finished"?"accepted":"no answer"))+"</b></div></div>":"";
-  $("#pbody").innerHTML='<div class="small muted" style="margin-bottom:6px">'+esc(t.operator_key)+(r?" · "+esc(r.game)+" · round "+esc(String(t.round_id).slice(0,8)):"")+'</div><h2 style="margin:0 0 16px;font-size:22px;letter-spacing:-.02em">'+esc(t.label)+'</h2>'+tiles+
+  $("#pbody").innerHTML='<div class="small muted" style="margin-bottom:6px">'+esc(opName(t.operator_key))+(r?" · "+esc(r.game)+" · round "+esc(String(t.round_id).slice(0,8)):"")+'</div><h2 style="margin:0 0 16px;font-size:22px;letter-spacing:-.02em">'+esc(t.label)+'</h2>'+tiles+
   '<dl class="kv"><dt>Operator</dt><dd>'+esc(t.operator_key)+" · "+esc(t.user_email)+'</dd><dt>Status</dt><dd>'+KS.status(t.status)+'</dd><dt>First answer</dt><dd>'+(t.first_response_at?"answered "+KS.ago(t.first_response_at):KS.due(t.first_response_due,t.status))+'</dd>'+(t.round_id?'<dt>Round</dt><dd class="mono">'+esc(t.round_id)+"</dd>":"")+(r?'<dt>Game</dt><dd>'+esc(r.game)+(r.variant?" · RTP "+esc(r.variant):"")+'</dd><dt>Wallet</dt><dd>'+esc(r.wallet)+" · "+esc(r.operator)+" · "+esc(r.brand)+"</dd>":"")+(t.owed?'<dt>Win not credited</dt><dd><b>'+KS.num(t.owed)+" "+esc(t.currency)+"</b></dd>":"")+'<dt>Data</dt><dd class="small">'+esc(t.data_source||"none")+"</dd></dl>"+
   (r?KS.txTable(r.tx):"")+(t.internal?'<div class="note"><b>Why the assistant decided this</b><br>'+esc(t.internal)+"</div>":"")+
   (t.kind==="win_refused"?'<div class="note warn"><b>Needs a person. The assistant never moves money.</b><ul><li>Decide: Kerma re-sends the credit, or the operator credits the player by hand.</li>'+(t.incident_key?"<li>Part of a wallet incident: ask the operator whether their wallet had an outage.</li>":"")+"</ul></div>":"")+
