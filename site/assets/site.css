@@ -304,3 +304,7 @@ body.side .scrim{inset:0}
 .ochips{display:flex;flex-wrap:wrap;gap:6px}
 .ochip{font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;background:#f1eeea;color:#3a3a40}
 .ochip.ok{background:#e8f5ec;color:#1f7a45}.ochip.warn{background:#fff1e0;color:#8a4a12}
+#kstats .stat{text-align:left;cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:2px}
+#kstats .stat .n{font-size:30px}
+#kstats .stat.kdark{background:#17171a;color:#fff;border-color:#17171a}
+#kstats .stat.kdark .l{color:#c9c7c2}
