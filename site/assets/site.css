@@ -279,3 +279,25 @@ body.side .page-head p{color:#5e5e66}
 body.locked.side{padding-left:0}
 body.locked .nav{position:sticky!important;width:auto!important;height:48px!important;border-right:0!important}
 body.locked .nav .in{flex-direction:row!important;padding:0 22px!important}
+body.locked .nav .me{display:none!important}
+/* Tickets as a table, details as tiles (back office redesign) */
+.tscroll{overflow-x:auto}
+.tt{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+.tt th{white-space:nowrap;font-size:12px;font-weight:600;color:#5e5e66;text-align:left;padding:10px 14px;border-bottom:1px solid #e7e5e1;background:#fbfaf8}
+.tt td{padding:12px 14px;border-bottom:1px solid #efedea;vertical-align:middle}
+.tt tbody tr:last-child td{border-bottom:0}
+.trow{cursor:pointer;transition:background-color .15s var(--ease)}
+.trow:hover{background:#faf8f5}
+.trow[aria-current=true]{background:#fff7ef}
+.tlink{display:flex;flex-direction:column;gap:3px;background:none;border:0;padding:0;text-align:left;cursor:pointer;min-width:0}
+.tlink .t1{font-weight:600;font-size:14px;color:#17171a}
+.tlink .t2{font-size:12px;color:#5e5e66}
+body.side #stats .stat .l{font-size:13px;color:#5e5e66;margin:0 0 4px}
+body.side #stats .stat .n.bad{color:#b42318}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 18px}
+.tiles>div{background:#f6f5f3;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tiles span{font-size:12px;color:#5e5e66}.tiles b{font-size:16px;overflow-wrap:anywhere}
+.tiles>div.bad{background:#feeceb}.tiles>div.bad span,.tiles>div.bad b{color:#8f1d14}.tiles>div.bad b{font-size:14px}
+body.side .note.warn{background:#fff7ef;box-shadow:inset 0 0 0 1px #f2d3b4}
+body.side .panel{width:min(560px,100%);border-left:1px solid #e7e5e1}
+body.side .scrim{inset:0}
