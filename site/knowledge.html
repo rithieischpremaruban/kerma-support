@@ -6,11 +6,12 @@
 <script src="/assets/app.js"></script><script>KS.shell("/knowledge")</script>
 <main class="wrap glow">
   <div class="page-head" style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
-    <div><span class="eyebrow">Knowledge · Kerma only</span><h1>What the assistant knows</h1><p>Every answer the assistant gives comes from these entries. Fix a wrong one here and the next answer is right.</p></div>
+    <div><h1>Knowledge</h1><p>Every answer the assistant gives comes from these entries. Fix one here and the next answer is right.</p></div>
     <div style="display:flex;gap:8px;align-items:center"><button class="btn sm dark" id="new">New entry</button></div>
   </div>
-  <div class="card" style="padding:14px">
-    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:4px 4px 12px">
+  <div class="grid g3" id="kstats" style="margin-bottom:22px"></div>
+  <div class="card" style="padding:0;overflow:hidden">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #e7e5e1">
       <div class="chips" id="filters"></div>
       <div class="field" style="width:min(280px,100%);padding:2px 6px 2px 12px"><label class="sr" for="q">Search</label><input id="q" placeholder="Search title or text"></div>
     </div>
@@ -33,17 +34,23 @@
 </aside>
 <script>
 const $=KS.$,esc=KS.esc;
-let E=[],F="on",Q="",cur=null;
+let E=[],F="on",Q="",cur=null,first=true;
 const FILTERS=[["review","To review"],["on","On"],["learned","Learned from answers"],["off","Off"],["all","All"]];
 FILTERS.forEach(([k])=>{const b=document.createElement("button");b.className="chip";b.dataset.k=k;b.onclick=()=>{F=k;draw()};$("#filters").appendChild(b)});
-const src=e=>(e.tags||[]).includes("slack")?"Slack":(e.tags||[]).includes("learned")?"Learned":(e.tags||[]).includes("team")?"Team":e.source_url&&/atlassian/.test(e.source_url)?"Confluence":e.source_url&&/google/.test(e.source_url)?"Math sheet":"Kerma";
+const src=e=>/^slack-/.test(e.slug||"")?"Slack":/^tg-/.test(e.slug||"")?"Telegram":/^ch-/.test(e.slug||"")?"ClickHouse":(e.tags||[]).includes("slack")?"Slack":(e.tags||[]).includes("learned")?"Learned":(e.tags||[]).includes("team")?"Team":e.source_url&&/atlassian/.test(e.source_url)?"Confluence":e.source_url&&/google/.test(e.source_url)?"Math sheet":"Kerma";
 const match=e=>F==="all"?true:F==="off"?!e.active:F==="learned"?(e.tags||[]).includes("learned"):F==="review"?!e.active&&(e.tags||[]).includes("review"):e.active;
-async function load(){const d=await KS.staffApi({action:"kb_list"});if(d.error){$("#list").innerHTML='<div class="alert">'+esc(d.error)+"</div>";return;}E=d.entries||[];draw();}
+async function load(){const d=await KS.staffApi({action:"kb_list"});if(d.error){$("#list").innerHTML='<div class="alert">'+esc(d.error)+"</div>";return;}E=d.entries||[];if(first){first=false;if(E.some(e=>!e.active&&(e.tags||[]).includes("review")))F="review";}draw();}
 function draw(){
   document.querySelectorAll("#filters .chip").forEach(b=>{const k=b.dataset.k,o=F;F=k;const n=E.filter(match).length;F=o;b.textContent=FILTERS.find(f=>f[0]===k)[1]+" · "+n;b.setAttribute("aria-pressed",k===F)});
+  const cnt=k=>{const o=F;F=k;const n=E.filter(match).length;F=o;return n};
+  $("#kstats").innerHTML='<button class="card stat kdark" data-f="review" type="button"><div class="l">To review</div><div class="n">'+cnt("review")+'</div><div class="l">Found in Slack, Telegram and ClickHouse</div></button><button class="card stat" data-f="on" type="button"><div class="l">Live, used in answers</div><div class="n">'+cnt("on")+'</div></button><button class="card stat" data-f="learned" type="button"><div class="l">Learned from team answers</div><div class="n">'+cnt("learned")+"</div></button>";
+  document.querySelectorAll("#kstats [data-f]").forEach(b=>b.onclick=()=>{F=b.dataset.f;draw()});
+  if(KS.navCount)KS.navCount("/knowledge",cnt("review"));
   const q=Q.toLowerCase();const L=E.filter(match).filter(e=>!q||(e.title+" "+e.body).toLowerCase().includes(q));
-  $("#list").innerHTML=L.length?L.map(e=>'<button class="row" data-id="'+e.id+'"><span><span class="tag '+(e.active?(e.audience==="internal"?"P3":"AUTO"):"P1")+'">'+esc(e.active?src(e):(e.tags||[]).includes("review")?"To review":"Off")+'</span></span><span><div class="t1">'+esc(e.title)+'</div><div class="t2">'+esc(e.body.slice(0,140))+(e.body.length>140?"…":"")+'</div></span><span class="small muted">'+KS.ago(e.updated_at)+"</span></button>").join(""):'<div class="empty"><b>Nothing here</b>No entry matches this view.</div>';
-  document.querySelectorAll("#list .row").forEach(r=>r.onclick=()=>open(E.find(e=>e.id===Number(r.dataset.id))));
+  const rev=e=>!e.active&&(e.tags||[]).includes("review");
+  $("#list").innerHTML=L.length?'<div class="tscroll"><table class="tt"><thead><tr><th scope="col" style="width:52%">Entry</th><th scope="col" style="width:12%">Source</th><th scope="col" style="width:14%">Who sees it</th><th scope="col" style="width:22%;text-align:right">'+(F==="review"?"Decision":"Updated")+'</th></tr></thead><tbody>'+L.map(e=>'<tr class="trow" data-id="'+e.id+'"><td><button class="tlink" type="button"><span class="t1">'+esc(e.title)+'</span><span class="t2">'+esc(e.body.slice(0,120))+(e.body.length>120?"…":"")+"</span></button></td><td>"+esc(src(e))+"</td><td>"+(e.audience==="internal"?"Kerma only":"Operators")+'</td><td style="text-align:right;white-space:nowrap">'+(rev(e)?'<button class="btn sm dark kok" type="button" data-ok="'+e.id+'">Approve</button> <button class="btn sm line" type="button">Edit</button>':'<span class="small muted">'+(e.active?"":"Off · ")+KS.ago(e.updated_at)+"</span>")+"</td></tr>").join("")+"</tbody></table></div>":'<div class="empty"><b>Nothing here</b>No entry matches this view.</div>';
+  document.querySelectorAll("#list .trow").forEach(r=>r.onclick=()=>open(E.find(e=>e.id===Number(r.dataset.id))));
+  document.querySelectorAll("#list .kok").forEach(b=>b.onclick=async ev=>{ev.stopPropagation();const e=E.find(x=>x.id===Number(b.dataset.ok));b.disabled=true;const d=await KS.staffApi({action:"kb_save",entry:{id:e.id,title:e.title,body:e.body,audience:e.audience,active:true}});if(d.error){b.disabled=false;KS.toast(d.error);return;}KS.toast("Approved · the assistant uses it now");load();});
 }
 function open(e){
   cur=e||null;$("#ptitle").textContent=e?"Edit entry":"New entry";

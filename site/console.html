@@ -6,7 +6,7 @@
 <script src="/assets/app.js"></script><script>KS.shell("/console")</script>
 <main class="wrap glow">
   <div class="page-head" style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
-    <div><span class="eyebrow">Support console · Kerma only</span><h1>Tickets</h1><p>Everything operators asked, what the assistant decided, and what still needs a person.</p></div>
+    <div><h1>Tickets</h1><p id="sub">Everything operators asked, what the assistant decided, and what still needs a person.</p></div>
     <div style="display:flex;gap:8px;align-items:center"><button class="btn sm line" id="reload">Refresh</button></div>
   </div>
   <div class="grid g4" id="stats" style="margin-bottom:22px"><div class="card stat"><span class="sk h28"></span><span class="sk w60" style="margin-top:12px"></span></div><div class="card stat"><span class="sk h28"></span><span class="sk w60" style="margin-top:12px"></span></div><div class="card stat"><span class="sk h28"></span><span class="sk w60" style="margin-top:12px"></span></div><div class="card stat"><span class="sk h28"></span><span class="sk w60" style="margin-top:12px"></span></div></div>
@@ -26,13 +26,16 @@
 </aside>
 <script>
 const $=KS.$,esc=KS.esc;
-let D={tickets:[],rounds:[],events:[]},F="needs",Q="",cur=null,timer;
+let D={tickets:[],rounds:[],events:[]},F="needs",Q="",cur=null,timer,OPN={};
+const opName=k=>OPN[k]||k;
 const FILTERS=[["needs","Needs a person"],["review","Answers to review"],["open","Open"],["waiting_client","Waiting for client"],["auto","Answered by assistant"],["closed","Closed"],["all","All"]];
 const me=()=>(KS.staff&&KS.staff.name)||"Kerma ops";
 FILTERS.forEach(([k,l])=>{const b=document.createElement("button");b.className="chip";b.dataset.k=k;b.onclick=()=>{F=k;draw()};$("#filters").appendChild(b)});
 const CRIT=["win_refused","settled_check","auto_closed","change","incident"];
 const match=t=>{if(F==="review")return t.status!=="closed"&&(t.kind==="faq_draft"||t.kind==="question");if(F==="needs")return t.status!=="closed"&&(t.priority==="P1"||t.priority==="P2"||t.priority==="P3"||t.kind==="faq_draft"||t.kind==="question");if(F==="auto")return t.priority==="AUTO";if(F==="all")return true;return t.status===F};
 async function load(){
+  // Operator names instead of keys (demo shows as Demo Casino)
+  if(!Object.keys(OPN).length){KS.staffApi({action:"ops_list"}).then(o=>{if(!o.error){(o.operators||[]).forEach(x=>OPN[x.key]=x.label);draw();}});}
   const d=await KS.staffApi({action:"console"});
   if(d.error){$("#list").innerHTML='<div class="alert">'+esc(d.error)+"</div>";return;}
   D=d;draw();stats();
@@ -41,21 +44,31 @@ async function load(){
 }
 function stats(){
   const T=D.tickets,open=T.filter(t=>t.status==="open"),late=open.filter(t=>t.first_response_due&&new Date(t.first_response_due)<new Date()),auto=T.filter(t=>t.priority==="AUTO").length;
-  const s=[[open.length,"open tickets"],[open.filter(t=>t.priority==="P1"||t.priority==="P2").length,"open P1 and P2"],[late.length,"past first answer time"],[T.length?Math.round(auto/T.length*100)+"%":"0%","answered by the assistant"]];
-  $("#stats").innerHTML=s.map((x,i)=>'<div class="card stat"><div class="n'+(i===2&&late.length?" bad":"")+'">'+x[0]+'</div><div class="l">'+x[1]+"</div></div>").join("");
+  // Next deadline: the soonest first answer still due; overdue shows how late
+  const dues=open.filter(t=>t.first_response_due&&!t.first_response_at).map(t=>new Date(t.first_response_due).getTime()-Date.now()).sort((a,b)=>a-b);
+  const nd=dues.length?dues[0]:null,fm=m=>m<60?m+" min":Math.round(m/60)+" h";
+  const next=nd===null?"None":nd<0?fm(Math.round(-nd/60000))+" late":fm(Math.round(nd/60000));
+  const s=[["Need a person",open.length],["Open P1 and P2",open.filter(t=>t.priority==="P1"||t.priority==="P2").length],["Next deadline",next],["Solved by the assistant",auto]];
+  $("#stats").innerHTML=s.map((x,i)=>'<div class="card stat"><div class="l">'+x[0]+'</div><div class="n'+(i===2&&nd!==null&&nd<30*60000?" bad":"")+'">'+x[1]+"</div></div>").join("");
+  if(KS.navCount)KS.navCount("/console",open.length);
 }
 function draw(){
   document.querySelectorAll("#filters .chip").forEach(b=>{const n=D.tickets.filter(t=>{const k=F;F=b.dataset.k;const r=match(t);F=k;return r}).length;b.textContent=FILTERS.find(f=>f[0]===b.dataset.k)[1]+" · "+n;b.setAttribute("aria-pressed",b.dataset.k===F)});
   const q=Q.toLowerCase();
-  const L=D.tickets.filter(match).filter(t=>!q||[t.ref,t.round_id,t.operator_key,t.user_email,t.label,t.assignee].join(" ").toLowerCase().includes(q));
-  $("#list").innerHTML=L.length?L.map(t=>'<button class="row" data-id="'+t.id+'" aria-current="'+(t.id===cur)+'"><span>'+KS.prio(t.priority)+'</span><span><div class="t1">'+esc(t.label)+(t.owed?' · <span style="font-weight:500">'+KS.num(t.owed)+" "+esc(t.currency)+"</span>":"")+'</div><div class="t2"><span class="mono">'+esc(t.ref)+"</span> · "+esc(t.operator_key)+" · "+KS.ago(t.created_at)+(t.assignee?" · "+esc(t.assignee):"")+'</div></span><span style="text-align:right">'+KS.status(t.status)+"<div>"+KS.due(t.first_response_due,t.status)+"</div></span></button>").join(""):'<div class="empty"><b>Nothing here</b>'+(D.tickets.length?"No ticket matches this view.":"Tickets appear here as soon as an operator asks in the client portal.")+"</div>";
-  document.querySelectorAll("#list .row").forEach(r=>r.onclick=()=>open(D.tickets.find(t=>t.id===Number(r.dataset.id))));
+  const L=D.tickets.filter(match).filter(t=>!q||[t.ref,t.round_id,t.operator_key,t.user_email,t.label,t.assignee].join(" ").toLowerCase().includes(q)).sort((x,y)=>{const o=t=>t.status==="open"?0:1;if(o(x)!==o(y))return o(x)-o(y);if(o(x)===0)return new Date(x.first_response_due||8e15)-new Date(y.first_response_due||8e15);return new Date(y.created_at)-new Date(x.created_at)});
+  const KIND={incident:"Outage",win_refused:"Win not credited",change:"Setting change",failed:"Bet failed",paid:"Paid",loss:"Loss",settled_check:"Balance check",auto_closed:"Auto closed",question:"Question",faq_draft:"Question",round_search:"Round search"};
+  const dueCell=t=>t.status!=="open"?'<span class="muted small">'+(t.status==="closed"?"Solved":esc(String(t.status).replace("_"," ")))+"</span>":KS.due(t.first_response_due,t.status);
+  $("#list").innerHTML=L.length?'<div class="tscroll"><table class="tt"><thead><tr><th scope="col" style="width:11%">Priority</th><th scope="col" style="width:45%">Request</th><th scope="col" style="width:16%">Operator</th><th scope="col" style="width:14%">Owner</th><th scope="col" style="width:14%;text-align:right">Answer due</th></tr></thead><tbody>'+L.map(t=>'<tr class="trow" data-id="'+t.id+'" aria-current="'+(t.id===cur)+'"><td>'+KS.prio(t.priority)+'</td><td><button class="tlink" type="button"><span class="t1">'+esc(t.label)+(t.owed?" · "+KS.num(t.owed)+" "+esc(t.currency):"")+'</span><span class="t2"><span class="mono">'+esc(t.ref)+"</span> · "+esc(KIND[t.kind]||String(t.kind||"").replace("_"," "))+" · "+KS.ago(t.created_at)+'</span></button></td><td>'+esc(opName(t.operator_key))+'</td><td>'+(t.assignee?esc(t.assignee):'<span class="muted">Not taken</span>')+'</td><td style="text-align:right;white-space:nowrap">'+dueCell(t)+"</td></tr>").join("")+"</tbody></table></div>":'<div class="empty"><b>Nothing here</b>'+(D.tickets.length?"No ticket matches this view.":"Tickets appear here as soon as an operator asks in the client portal.")+"</div>";
+  document.querySelectorAll("#list .trow").forEach(r=>r.onclick=()=>open(D.tickets.find(t=>t.id===Number(r.dataset.id))));
 }
 function open(t){
   cur=t.id;draw();const r=(D.rounds||[]).find(x=>x.round_id===t.round_id);const ev=(D.events||[]).filter(e=>e.ticket_id===t.id);
   $("#pref").textContent=t.ref;$("#pprio").innerHTML=KS.prio(t.priority);
   const evText=e=>e.event==="created"?"Opened by "+esc(e.actor):e.event==="status"?esc(e.actor)+" set status to "+esc(e.detail.to.replace("_"," ")):e.event==="assigned"?esc(e.actor)+" assigned it to "+esc(e.detail.to||"nobody"):e.event==="note"?"<b>"+esc(e.actor)+"</b>: "+esc(e.detail.text):e.event==="reply"?"<b>"+esc(e.actor)+" answered the operator</b>: "+esc(e.detail.text):e.event==="client_message"?"<b>Operator wrote</b>: "+esc(e.detail.text):e.event==="bot_reply"?"<b>Assistant answered</b>: "+esc(e.detail.text):esc(e.event);
-  $("#pbody").innerHTML='<h2 style="margin:0 0 14px;font-size:21px;letter-spacing:-.02em">'+esc(t.label)+'</h2>'+
+  const wd=r?(r.tx||[]).filter(x=>x.type==="withdraw").reduce((a,x)=>a+Number(x.amount||0),0):0,dp=r?[...(r.tx||[])].reverse().find(x=>x.type==="deposit"):null,cu=r&&r.tx&&r.tx[0]?r.tx[0].currency:"";
+  const wans=dp&&dp.answer&&dp.answer!=="ok"?dp.answer:null;
+  const tiles=r?'<div class="tiles"><div><span>Bet</span><b>'+KS.num(wd)+" "+esc(cu)+'</b></div><div><span>Win</span><b>'+KS.num(dp?dp.amount:0)+" "+esc(cu)+'</b></div><div class="'+(wans?"bad":"")+'"><span>'+(wans?"Wallet said":"Wallet")+'</span><b>'+esc(wans?String(wans).replace(/_/g," ").toLowerCase():(dp&&dp.status==="finished"?"accepted":"no answer"))+"</b></div></div>":"";
+  $("#pbody").innerHTML='<div class="small muted" style="margin-bottom:6px">'+esc(opName(t.operator_key))+(r?" · "+esc(r.game)+" · round "+esc(String(t.round_id).slice(0,8)):"")+'</div><h2 style="margin:0 0 16px;font-size:22px;letter-spacing:-.02em">'+esc(t.label)+'</h2>'+tiles+
   '<dl class="kv"><dt>Operator</dt><dd>'+esc(t.operator_key)+" · "+esc(t.user_email)+'</dd><dt>Status</dt><dd>'+KS.status(t.status)+'</dd><dt>First answer</dt><dd>'+(t.first_response_at?"answered "+KS.ago(t.first_response_at):KS.due(t.first_response_due,t.status))+'</dd>'+(t.round_id?'<dt>Round</dt><dd class="mono">'+esc(t.round_id)+"</dd>":"")+(r?'<dt>Game</dt><dd>'+esc(r.game)+(r.variant?" · RTP "+esc(r.variant):"")+'</dd><dt>Wallet</dt><dd>'+esc(r.wallet)+" · "+esc(r.operator)+" · "+esc(r.brand)+"</dd>":"")+(t.owed?'<dt>Win not credited</dt><dd><b>'+KS.num(t.owed)+" "+esc(t.currency)+"</b></dd>":"")+'<dt>Data</dt><dd class="small">'+esc(t.data_source||"none")+"</dd></dl>"+
   (r?KS.txTable(r.tx):"")+(t.internal?'<div class="note"><b>Why the assistant decided this</b><br>'+esc(t.internal)+"</div>":"")+
   (t.kind==="win_refused"?'<div class="note warn"><b>Needs a person. The assistant never moves money.</b><ul><li>Decide: Kerma re-sends the credit, or the operator credits the player by hand.</li>'+(t.incident_key?"<li>Part of a wallet incident: ask the operator whether their wallet had an outage.</li>":"")+"</ul></div>":"")+
