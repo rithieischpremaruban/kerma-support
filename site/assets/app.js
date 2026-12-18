@@ -191,11 +191,13 @@ window.KS = window.KS || {};
     document.body.prepend(nav);
     document.body.classList.add("side");
     // Open tickets and knowledge suggestions as counters in the sidebar, from the same cached reads the pages use
-    KS.navCount = (h, n) => { const el = document.querySelector('.nav .cnt[data-cnt="' + h + '"]'); if (el) el.textContent = n ? String(n) : ""; };
+    KS.navCount = (h, n) => { const el = document.querySelector('.nav .cnt[data-cnt="' + h + '"]'); if (el) el.textContent = n ? String(n) : ""; try { sessionStorage.setItem("ks_n" + h, String(n || 0)); } catch (e) {} };
+    // Last known counts first, so the sidebar looks the same on every page before the data arrives
+    ["/console", "/knowledge"].forEach((h) => { let v = null; try { v = sessionStorage.getItem("ks_n" + h); } catch (e) {} if (v && v !== "0") KS.navCount(h, Number(v)); });
     const b = $(".burger", nav);
     b.onclick = () => { const o = sheet.classList.toggle("open"); b.setAttribute("aria-expanded", o); };
     const f = document.createElement("footer");
-    f.innerHTML = '<div class="wrap"><span>© 2026 Kerma Games · Support Team</span><span>Shadow mode: round data is read from the back office, never changed. Nothing reaches operators without review.</span></div>';
+    f.innerHTML = '<div class="wrap"><span>© 2026 Kerma Games · Support Team</span><span>Demo mode: round data is read, never changed. Nothing reaches operators without review.</span></div>';
     const addF = () => document.body.append(f);
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addF); else addF();
     KS.paintUser();

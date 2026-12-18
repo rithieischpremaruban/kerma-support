@@ -308,3 +308,4 @@ body.side .scrim{inset:0}
 #kstats .stat .n{font-size:30px}
 #kstats .stat.kdark{background:#17171a;color:#fff;border-color:#17171a}
 #kstats .stat.kdark .l{color:#c9c7c2}
+@media(min-width:900px){body.side .nav .links{align-items:stretch}body.side .nav .links>a{width:100%}}
