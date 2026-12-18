@@ -27,7 +27,7 @@ window.KS = window.KS || {};
   KS.txTable = (tx) => !tx || !tx.length ? "" : '<table><thead><tr><th>Step</th><th>Amount</th><th>Status</th><th>Wallet answer</th></tr></thead><tbody>' + tx.map((t) => '<tr><td>' + (t.type === "withdraw" ? "Bet" : "Win credit") + '</td><td>' + KS.num(t.amount) + " " + KS.esc(t.currency) + '</td><td class="' + (t.status === "finished" ? "ok" : "bad") + '">' + KS.esc(t.status) + "</td><td>" + KS.esc(t.answer || "ok") + "</td></tr>").join("") + "</tbody></table>";
 
   // Direction of a page switch: the page steps in from the side of the tab that was clicked
-  const ORDER = ["/", "/console", "/knowledge", "/operators", "/issues", "/insights"];
+  const ORDER = ["/", "/console", "/operators", "/knowledge", "/issues", "/insights"];
   const idx = (u) => { try { return ORDER.indexOf(new URL(u, location.href).pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"); } catch (e) { return -1; } };
   window.addEventListener("pagereveal", (e) => {
     if (!e.viewTransition) return;

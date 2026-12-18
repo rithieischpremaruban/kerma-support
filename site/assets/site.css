@@ -309,3 +309,23 @@ body.side .scrim{inset:0}
 #kstats .stat.kdark{background:#17171a;color:#fff;border-color:#17171a}
 #kstats .stat.kdark .l{color:#c9c7c2}
 @media(min-width:900px){body.side .nav .links{align-items:stretch}body.side .nav .links>a{width:100%}}
+/* Sidebar motion: the black pill slides to the next page, the page rises from the direction of the link */
+@media(min-width:900px){
+  body.side .nav .links>a .pill{display:block;position:absolute;inset:0;border-radius:10px;background:#17171a;z-index:-1;view-transition-name:ks-pill}
+  body.side .nav .links>a[aria-current]{background:transparent}
+  body.side .nav .links>a{position:relative;z-index:0;transition:background-color .18s var(--ease),color .18s var(--ease),transform .2s var(--spring)}
+  body.side .nav .links>a:active{transform:scale(.97);transition-duration:.08s}
+  html:active-view-transition-type(fwd)::view-transition-new(ks-page){animation-name:km-rise-fwd}
+  html:active-view-transition-type(back)::view-transition-new(ks-page){animation-name:km-rise-back}
+}
+@keyframes km-rise-fwd{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes km-rise-back{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:none}}
+.nav .cnt:not(:empty){animation:km-pop .35s var(--spring) both}
+@keyframes km-pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+.ks-reveal :is(.nrow,.ovflow li,#kstats .stat){animation:km-pane-in .45s var(--ease) both}
+.ks-reveal .nrow:nth-child(2),.ks-reveal .ovflow li:nth-child(2){animation-delay:.05s}
+.ks-reveal .nrow:nth-child(3),.ks-reveal .ovflow li:nth-child(3){animation-delay:.1s}
+.trow .tlink .t1{transition:color .15s var(--ease)}.trow:hover .tlink .t1{color:#b05010}
+.tiles>div{animation:km-pane-in .4s var(--ease) both}.tiles>div:nth-child(2){animation-delay:.04s}.tiles>div:nth-child(3){animation-delay:.08s}
+.kok.busy,.kok:disabled{opacity:.6}
+@media(prefers-reduced-motion:reduce){.nav .cnt:not(:empty),.tiles>div{animation:none!important}}
