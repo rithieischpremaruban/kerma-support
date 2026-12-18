@@ -151,7 +151,8 @@ window.KS = window.KS || {};
   };
   KS.paintUser = () => {
     const slot = $("#ks-user"); if (!slot) return;
-    slot.innerHTML = KS.staff ? '<span class="small muted">' + KS.esc(KS.staff.name) + '</span> <button class="btn ghost" id="ks-out" type="button">Sign out</button>' : "";
+    const ini = KS.staff ? String(KS.staff.name || "").split(/\s+/).map((w) => w[0] || "").join("").slice(0, 2).toUpperCase() : "";
+    slot.innerHTML = KS.staff ? '<span class="av" aria-hidden="true">' + KS.esc(ini) + '</span><span class="who"><b>' + KS.esc(KS.staff.name) + '</b><button class="out" id="ks-out" type="button">Sign out</button></span>' : "";
     const o = $("#ks-out"); if (o) o.onclick = KS.signOut;
   };
 
@@ -168,23 +169,29 @@ window.KS = window.KS || {};
   };
 
   KS.shell = function (active) {
-    let links = [["/", "Overview"], ["/console", "Tickets"], ["/knowledge", "Knowledge"], ["/operators", "Operators"], ["/issues", "Issues"], ["/portal", "Support Center ↗"]];
+    let links = [["/", "Overview"], ["/console", "Tickets"], ["/operators", "Operators"], ["/knowledge", "Knowledge"], ["/issues", "Issues"], ["/portal", "Support Center"]];
     // Viewers see Issues only (the server refuses everything else too)
     if (KS.staff && KS.staff.role === "viewer") {
       links = links.filter((l) => l[0] === "/issues");
       if (active !== "/issues") { location.replace("/issues"); return; }
     }
-    const a = (h, t) => '<a href="' + h + '"' + (h === "/portal" ? ' target="_blank" rel="noopener"' : "") + (h === active ? ' aria-current="page"' : "") + ">" + (h === active ? '<i class="pill" aria-hidden="true"></i>' : "") + t + "</a>";
+    // Sidebar icons, stroke only, the same set as the design draft
+    const ico = { "/": '<rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/>', "/console": '<path d="M4 5h16v10H9l-5 4z"/>', "/operators": '<path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/>', "/knowledge": '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>', "/issues": '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', "/portal": '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>' };
+    const svg = (h) => '<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">' + (ico[h] || "") + "</svg>";
+    const a = (h, t) => '<a href="' + h + '"' + (h === "/portal" ? ' target="_blank" rel="noopener" class="ext"' : "") + (h === active ? ' aria-current="page"' : "") + ">" + (h === active ? '<i class="pill" aria-hidden="true"></i>' : "") + svg(h) + "<span>" + t + '</span><b class="cnt" data-cnt="' + h + '"></b></a>';
     const nav = document.createElement("header");
     nav.className = "nav";
     nav.innerHTML = '<div class="in"><a class="brand" href="/" aria-label="Kerma Support Team home"><img src="' + KS.LOGO + '" alt="Kerma"><span>Support Team</span></a>' +
-      '<nav class="links" aria-label="Main">' + links.map((l) => a(l[0], l[1])).join("") + '<span class="mode" title="Answers are reviewed by Kerma before anything reaches operators"><i></i>Shadow mode</span><span id="ks-user"></span></nav>' +
+      '<nav class="links" aria-label="Main">' + links.map((l) => a(l[0], l[1])).join("") + '</nav><div class="me"><span class="mode" title="Answers are reviewed by Kerma before anything reaches operators"><i></i>Demo mode</span><span id="ks-user"></span></div>' +
       '<button class="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span></button></div>';
     const sheet = document.createElement("div");
     sheet.className = "sheet";
     sheet.innerHTML = links.map((l) => a(l[0], l[1])).join("");
     document.body.prepend(sheet);
     document.body.prepend(nav);
+    document.body.classList.add("side");
+    // Open tickets and knowledge suggestions as counters in the sidebar, from the same cached reads the pages use
+    KS.navCount = (h, n) => { const el = document.querySelector('.nav .cnt[data-cnt="' + h + '"]'); if (el) el.textContent = n ? String(n) : ""; };
     const b = $(".burger", nav);
     b.onclick = () => { const o = sheet.classList.toggle("open"); b.setAttribute("aria-expanded", o); };
     const f = document.createElement("footer");
