@@ -1140,11 +1140,11 @@ Deno.serve(async (req) => {
           } catch (_) { rows.push({ id, result: "Could not be read", check: true }); }
         }
         const need = rows.filter((r) => r.check);
-        const head = `I checked ${ids.length} rounds${many.length > 25 ? " (the first 25 of " + many.length + ")" : ""}: ${rows.length - need.length - rows.filter((r) => r.foreign).length} are settled correctly${need.length ? `, ${need.length} need a Kerma engineer` : ""}${rows.some((r) => r.foreign) ? `, ${rows.filter((r) => r.foreign).length} do not belong to your account` : ""}.`;
+        const head = `I checked ${ids.length} rounds${many.length > 25 ? " (the first 25 of " + many.length + ")" : ""}: ${rows.length - need.length - rows.filter((r) => r.foreign).length} ${rows.length - need.length - rows.filter((r) => r.foreign).length === 1 ? "is" : "are"} settled correctly${need.length ? `, ${need.length} need${need.length === 1 ? "s" : ""} a Kerma engineer` : ""}${rows.some((r) => r.foreign) ? `, ${rows.filter((r) => r.foreign).length} do not belong to your account` : ""}.`;
         if (!need.length) return done({ lang, bulk: rows, reply: await say(head + " Nothing more to do.", lang), label: "Rounds checked", priority: "AUTO" });
-        const row = { operator_key: s.op, user_email: s.email, kind: "manual_check", priority: "P3", status: "open", label: `${need.length} rounds need a check`, reply: "Thanks, a Kerma engineer checks these rounds and answers here.", internal: "Several rounds sent at once; these need a person: " + need.map((r) => `${r.id} (${r.result})`).join(", "), data_source: "bulk check" };
-        const details = need.map((r) => `${r.id}: ${r.result}${r.game ? " · " + r.game : ""}${r.owed ? " · owed " + r.owed + " " + (r.cur ?? "") : ""}`).join("\n");
-        return preview(row, { text: details, asked: text.slice(0, 1500) }, head + PREP, { bulk: rows }, { title: `${need.length} rounds need a check`, details });
+        const row = { operator_key: s.op, user_email: s.email, kind: "manual_check", priority: "P3", status: "open", label: (need.length === 1 ? "1 round needs a check" : `${need.length} rounds need a check`), reply: "Thanks, a Kerma engineer checks these rounds and answers here.", internal: "Several rounds sent at once; these need a person: " + need.map((r) => `${r.id} (${r.result})`).join(", "), data_source: "bulk check" };
+        const details = need.map((r) => `${r.id}: ${r.result}${r.game ? " · " + String(r.game).split(/[-_]/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : ""}${r.owed ? " · owed " + r.owed + " " + (r.cur ?? "") : ""}`).join("\n");
+        return preview(row, { text: details, asked: text.slice(0, 1500) }, head + PREP, { bulk: rows }, { title: (need.length === 1 ? "1 round needs a check" : `${need.length} rounds need a check`), details });
       }
       if (old) {
         const reply = await say(`Thanks, I have round ${old[0]}. It is from Kerma's platform before October 2026, so a Kerma engineer looks it up by hand and answers here with the round history. You don't need to do anything else.`, lang);
