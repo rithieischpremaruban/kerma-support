@@ -297,8 +297,23 @@ function replayUrl(r: { round_id: string; game?: string | null; wallet?: string 
   return `https://prod-us.teq-platform.kerma.games/launch/replay?${q.toString()}`;
 }
 // Every round answer carries the replay link: operators ask for it in almost every round check
+// The first line of every round answer is a plain verdict the operator can pass on as it is
+// (operators and their support tools ask for exactly this: settled correctly yes or no, any error on our side)
+function verdictLine(v: Verdict): string {
+  switch (v.kind) {
+    case "paid": case "loss": return "Settled correctly: yes. Error on Kerma's side: none found.";
+    case "failed": return "Settled correctly: yes, the bet was cancelled and the player was not charged. Error on Kerma's side: none found.";
+    case "settled_check": return "Settled in Kerma's records: yes. Balance on your side: a colleague is checking.";
+    case "win_refused": return `Settled correctly: not yet. The win${v.owed ? ` of ${num(v.owed)} ${v.currency ?? ""}`.trimEnd() : ""} was refused by your wallet and is still owed to the player.`;
+    case "auto_closed": return "Settled correctly: being checked. The round was closed automatically after 24 hours.";
+    case "open_round": return "Settled: not yet, the round is still running.";
+    default: return "";
+  }
+}
 async function classify(r: Round): Promise<Verdict> {
   const v = await verdict(r);
+  const line = verdictLine(v);
+  if (line) v.reply = `${line}\n${v.reply}`;
   if (r.status !== "started") v.reply += `\nReplay: ${replayUrl(r)}`;
   return v;
 }
@@ -312,7 +327,7 @@ async function verdict(r: Round): Promise<Verdict> {
     const fits = Number.isFinite(bb) && Number.isFinite(ba) && Math.abs((ba as number) - (bb as number) - (win - bets)) < 0.011;
     const moved = fits ? ` The player's balance went from ${num(bb as number)} to ${num(ba as number)} ${cur}.` : "";
     if (fits) return { kind: "paid", priority: "AUTO", label: "Paid, balance matches", close: true, internal: "From Kerma's ClickHouse records: the balance change equals win minus bet. The wallet's own answer is not in this data.", reply: `I checked round ${short} on ${gameName(r.game)}. Kerma's records show it closed at ${utc(r.completed_at_bo)}: bet ${num(bets)} ${cur}, win ${num(win)} ${cur}.${moved} The payout matches the round, so I'm closing this conversation. The full round history is in the ticket.` };
-    return { kind: "settled_check", priority: "P4", label: "Closed in Kerma records, wallet to check", close: false, internal: "Kerma's records show the round closed, but the balance change does not equal win minus bet (other play in between, or a refused credit). Check the wallet answer in the back office.", reply: `I checked round ${short} on ${gameName(r.game)}. Kerma's records show it closed at ${utc(r.completed_at_bo)}: bet ${num(bets)} ${cur}, win ${num(win)} ${cur}. A colleague checks that the win reached the player's balance and answers here.` };
+    return { kind: "settled_check", priority: "P4", label: "Closed in Kerma records, wallet to check", close: false, internal: "Kerma's records show the round closed, but the balance change does not equal win minus bet (other play in between, or a refused credit). Check the wallet answer in the back office.", reply: `I checked round ${short} on ${gameName(r.game)}. Kerma's records show it closed at ${utc(r.completed_at_bo)}: bet ${num(bets)} ${cur}, win ${num(win)} ${cur}. ${win > 0 ? "A colleague checks that the win reached the player's balance" : "The balance moved by more than this round explains, so a colleague checks the play around it"} and answers here.` };
   }
   if (r.status === "finished") return { kind: "paid", priority: "AUTO", label: "Paid correctly", close: true, reply: `I checked round ${short} on ${gameName(r.game)}. It finished at ${utc(r.completed_at_bo)}: bet ${num(bets)} ${cur}, win ${num(dep?.amount ?? 0)} ${cur}, and your wallet confirmed the credit. The payout was correct, so I'm closing this conversation. The full round history is in the ticket as proof.` };
   if (r.status === "unpaid") {
