@@ -319,8 +319,7 @@ code,.req .t2 code,.bulk code{font-family:"Geist Mono Variable","Geist Mono",ui-
       <nav class="reqs" id="tickets"><div class="skl" aria-busy="true" aria-label="Loading" style="padding:8px 10px"><span class="sk w80"></span><span class="sk w45"></span><span class="sk w80" style="margin-top:18px"></span><span class="sk w45"></span><span class="sk w60" style="margin-top:18px"></span><span class="sk w30"></span></div></nav>
       <div class="side-foot">
         <div class="menu" id="acctm" role="menu" hidden>
-          <div class="mhead"><b id="mname"></b><small id="mmail"></small></div>
-          <div class="msep"></div>
+<span id="mname" hidden></span><span id="mmail" hidden></span>
           <div class="mlab" data-t="Language">Language</div>
           <div class="seg3" id="langseg"><button type="button" data-l="en">English</button><button type="button" data-l="es">Español</button><button type="button" data-l="pt">Português</button></div>
           <div class="msep"></div>
@@ -380,7 +379,7 @@ let LANG=(()=>{try{const l=localStorage.getItem("ks_lang");if(l)return l;}catch(
 const L=(s,v)=>{let o=(I18N[LANG]||{})[s]||s;if(v)for(const k in v)o=o.split("{"+k+"}").join(v[k]);return o;};
 const $=KS.$, esc=KS.esc;
 // Replay links read as a short link, not a three line address
-const linky=t=>esc(t).replace(/^((?:Settled|Settled in)[^\n]*)\n?/,'<b class="verdict">$1</b>').replace(/(https:\/\/prod-us\.teq-platform\.kerma\.games\/(?:launch|game)\/replay\?[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">Open replay</a>');
+const linky=t=>esc(String(t||"").replace(/\b[A-Z0-9]+_(SC|GC)\b/g,"$1")).replace(/^((?:Settled|Settled in)[^\n]*)\n?/,'<b class="verdict">$1</b>').replace(/(https:\/\/prod-us\.teq-platform\.kerma\.games\/(?:launch|game)\/replay\?[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">Open replay</a>');
 (()=>{const f=document.createElement("link");f.rel="icon";f.href=KS.MARK;document.head.appendChild(f);})();
 let S=null,T=[],timer,current=null,conv=null;
 try{const s=JSON.parse(localStorage.getItem("ks_session")||"null");if(s&&s.exp>Date.now())S=s;}catch(e){}
