@@ -6,11 +6,11 @@
 <script src="/assets/app.js"></script><script>KS.shell("/operators")</script>
 <main class="wrap glow">
   <div class="page-head" style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
-    <div><span class="eyebrow">Operators · Kerma only</span><h1>Who may open tickets</h1><p>Each operator has its wallets. Only rounds on these wallets are shown to the operator, and only the people listed here can ask.</p></div>
-    <div style="display:flex;gap:8px;align-items:center"><button class="btn sm dark" id="newop" hidden>New operator</button></div>
+    <div><h1>Operators</h1><p>Who can open tickets, through which channels. Each operator sees only rounds on its own wallets.</p></div>
+    <div style="display:flex;gap:8px;align-items:center"><button class="btn sm dark" id="newop" hidden>Add operator</button></div>
   </div>
   <div id="ro" class="note" hidden>You can view operators. Only Kerma admins can change them.</div>
-  <div class="grid g2" id="ops" style="margin-top:6px"><div class="card"><span class="sk h28"></span><span class="sk w80" style="margin-top:14px"></span><span class="sk w60"></span><span class="sk w45"></span></div><div class="card"><span class="sk h28"></span><span class="sk w80" style="margin-top:14px"></span><span class="sk w60"></span><span class="sk w45"></span></div><div class="card"><span class="sk h28"></span><span class="sk w80" style="margin-top:14px"></span><span class="sk w60"></span><span class="sk w45"></span></div><div class="card"><span class="sk h28"></span><span class="sk w80" style="margin-top:14px"></span><span class="sk w60"></span><span class="sk w45"></span></div></div>
+  <div id="ops" style="margin-top:6px"><div class="card"><span class="sk h28"></span><span class="sk w80" style="margin-top:14px"></span><span class="sk w60"></span><span class="sk w45"></span></div><div class="card"><span class="sk h28"></span><span class="sk w80" style="margin-top:14px"></span><span class="sk w60"></span><span class="sk w45"></span></div><div class="card"><span class="sk h28"></span><span class="sk w80" style="margin-top:14px"></span><span class="sk w60"></span><span class="sk w45"></span></div><div class="card"><span class="sk h28"></span><span class="sk w80" style="margin-top:14px"></span><span class="sk w60"></span><span class="sk w45"></span></div></div>
 </main>
 <div class="scrim" id="scrim"></div>
 <aside class="panel" id="panel" aria-label="Operator" aria-hidden="true">
@@ -19,14 +19,19 @@
 </aside>
 <script>
 const $=KS.$,esc=KS.esc;
-let O=[],U=[],TG=[],canEdit=false;
+let O=[],U=[],TG=[],canEdit=false,OPEN={};
 async function load(){
   const d=await KS.staffApi({action:"ops_list"});
   if(d.error){$("#ops").innerHTML='<div class="alert">'+esc(d.error)+"</div>";return;}
   O=d.operators||[];U=d.users||[];TG=d.telegram||[];canEdit=!!d.canEdit;$("#newop").hidden=!canEdit;$("#ro").hidden=canEdit;draw();
+  // Open tickets per operator, from the same console read the Tickets page uses
+  const c=await KS.staffApi({action:"console"});if(!c.error){OPEN={};(c.tickets||[]).filter(t=>t.status==="open").forEach(t=>{OPEN[t.operator_key]=(OPEN[t.operator_key]||0)+1});if(KS.navCount)KS.navCount("/console",(c.tickets||[]).filter(t=>t.status==="open").length);draw();}
 }
 function draw(){
-  $("#ops").innerHTML=O.length?O.map(o=>{const us=U.filter(u=>u.operator_key===o.key);return '<button class="card" data-k="'+esc(o.key)+'" style="text-align:left;border:0;cursor:pointer;font:inherit"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h3>'+esc(o.label)+'</h3><span class="mono muted">'+esc(o.key)+'</span></div><p class="small">Wallets: '+esc((o.wallets||[]).join(", "))+'</p><p class="small" style="margin-top:8px">'+us.filter(u=>u.active).length+" people can open tickets"+(us.some(u=>!u.active)?" · "+us.filter(u=>!u.active).length+" switched off":"")+"</p></button>"}).join(""):'<div class="empty"><b>No operators yet</b>Add the first one.</div>';
+  const chip=(t,c)=>'<span class="ochip'+(c?" "+c:"")+'">'+t+"</span>";
+  $("#ops").innerHTML=O.length?'<div class="card" style="padding:0;overflow:hidden"><div class="tscroll"><table class="tt"><thead><tr><th scope="col" style="width:32%">Operator</th><th scope="col" style="width:36%">Channels</th><th scope="col" style="width:16%;text-align:right">Open tickets</th><th scope="col" style="width:16%;text-align:right">People</th></tr></thead><tbody>'+O.map(o=>{const us=U.filter(u=>u.operator_key===o.key),act=us.filter(u=>u.active).length,ot=OPEN[o.key]||0;
+    const ch=chip("Support Center","ok")+((o.slack_channels||[]).length?chip(o.bot_replies?"Slack, bot replies":"Slack, read only",o.bot_replies?"ok":"warn"):"")+((o.telegram_chats||[]).length?chip("Telegram, read only","ok"):"");
+    return '<tr class="trow" data-k="'+esc(o.key)+'"><td><button class="tlink" type="button"><span class="t1">'+esc(o.label)+'</span><span class="t2">'+esc((o.wallets||[]).join(", "))+'</span></button></td><td><div class="ochips">'+ch+'</div></td><td style="text-align:right'+(ot?";font-weight:600;color:#b42318":"")+'">'+ot+'</td><td style="text-align:right">'+act+(us.some(u=>!u.active)?' <span class="muted small">+'+us.filter(u=>!u.active).length+" off</span>":"")+"</td></tr>";}).join("")+"</tbody></table></div></div>":'<div class="empty">No operators yet.</div>';
   document.querySelectorAll("#ops [data-k]").forEach(b=>b.onclick=()=>open(O.find(o=>o.key===b.dataset.k)));
 }
 function exRow(l,q,dis){return '<div class="exr" style="display:grid;grid-template-columns:140px 1fr auto;gap:6px;margin-bottom:6px"><input class="inp exl" value="'+esc(l)+'" placeholder="Button label"'+dis+'><input class="inp exq" value="'+esc(q)+'" placeholder="Message the operator sends"'+dis+'>'+(dis?"":'<button class="btn ghost exdel" type="button" aria-label="Remove">✕</button>')+'</div>';}
