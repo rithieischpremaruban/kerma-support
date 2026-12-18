@@ -161,6 +161,12 @@ footer{display:none}
 #chat>.m-me{animation:km-msg-me .32s var(--spring) both}
 #chat>.m-bot,#chat>.sugg,#chat>.pv{animation:km-msg .36s var(--ease) both}
 @keyframes km-msg{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.working{display:inline-flex;align-items:center;gap:10px}.working .wl{font-size:14px;color:var(--ink3)}
+.working .wl.in{animation:km-msg .3s var(--ease) both}
+#chat .rcard,#chat .rhist{animation:km-msg .4s var(--ease) .12s both}
+#tickets .rise{animation:km-msg .4s var(--ease) both}
+.req{transition:background-color .15s var(--ease),transform .2s var(--spring)}.req:active{transform:scale(.98);transition-duration:.08s}
+@media(prefers-reduced-motion:reduce){.working .wl.in,#chat .rcard,#chat .rhist,#tickets .rise{animation:none!important}}
 @keyframes km-msg-me{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
 #chat{transition:opacity .16s var(--ease)}#chat.dim{opacity:.35}
 </style></head>
@@ -178,7 +184,7 @@ footer{display:none}
         <button class="ico" id="collapse" type="button" aria-label="Close sidebar" title="Close sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg></button></div>
       <button class="newreq" id="newreq" type="button"><b>+</b>New request</button>
       <label class="find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="q" type="search" placeholder="Search requests" aria-label="Search requests"></label>
-      <nav class="reqs" id="tickets"></nav>
+      <nav class="reqs" id="tickets"><div class="skl" aria-busy="true" aria-label="Loading" style="padding:8px 10px"><span class="sk w80"></span><span class="sk w45"></span><span class="sk w80" style="margin-top:18px"></span><span class="sk w45"></span><span class="sk w60" style="margin-top:18px"></span><span class="sk w30"></span></div></nav>
       <div class="side-foot">
         <span class="ini" id="ini" aria-hidden="true"></span>
         <span class="nm"><b id="opname"></b><small id="who"></small></span>
@@ -303,16 +309,24 @@ function draw(){
   const item=(t,c)=>'<button class="req '+c+'" data-ref="'+esc(t.ref)+'"><span class="t1">'+esc(t.title||t.label||"Request")+'</span><span class="t2">'+(t.status==="open"&&eta(t)?esc(eta(t)):esc(t.ref)+" · "+KS.ago(t.updated_at||t.created_at))+"</span></button>";
   const html=groups.filter(g=>g[1].length).map(g=>'<div class="grp">'+g[0]+"<i>"+g[1].length+"</i></div>"+g[1].map(t=>item(t,g[2])).join("")).join("");
   $("#tickets").innerHTML=html||'<div class="side-empty">'+(q?"No request matches.":"Your requests show up here.")+"</div>";
+  if(!window._ksListShown){window._ksListShown=true;[...$("#tickets").children].forEach((x,i)=>{x.classList.add("rise");x.style.animationDelay=Math.min(i*35,280)+"ms";});}
   document.querySelectorAll("#tickets .req").forEach(r=>r.onclick=()=>openTicket(r.dataset.ref));
   mark();
 }
 function mark(){document.querySelectorAll("#tickets .req").forEach(r=>r.setAttribute("aria-current",r.dataset.ref===current));}
 function expire(){S=null;try{localStorage.removeItem("ks_session")}catch(e){};render();$("#serr").textContent="The demo session ended. Pick the operator again.";$("#serr").hidden=false;}
-function typing(){return bot('<span class="typing" aria-label="Working"><i></i><i></i><i></i></span>');}
+// While waiting, the bubble says what is happening: a round is read first, then checked
+function typing(text){
+  const hasRound=/[0-9a-f]{8}-[0-9a-f]{4}-/i.test(text||"");
+  const steps=text===undefined?["Loading"]:hasRound?["Reading the round","Checking the payout","Writing the answer"]:["Reading your message","Looking it up","Writing the answer"];
+  const w=bot('<span class="working"><span class="typing" aria-hidden="true"><i></i><i></i><i></i></span><span class="wl" role="status">'+steps[0]+"</span></span>");
+  let i=0;const lab=w.querySelector(".wl");const tm=setInterval(()=>{if(!w.isConnected){clearInterval(tm);return;}i=Math.min(i+1,steps.length-1);lab.classList.remove("in");void lab.offsetWidth;lab.textContent=steps[i];lab.classList.add("in");if(i===steps.length-1)clearInterval(tm);},1400);
+  return w;
+}
 async function send(text){
   text=text.trim();if(!text)return;
   setFresh(false);suggest(null);me(text);$("#inp").value="";grow();
-  const w=typing();$("#send").disabled=true;
+  const w=typing(text);$("#send").disabled=true;
   const follow=!!current;
   document.querySelectorAll("#chat .pv:not(.sent)").forEach(x=>x.remove());
   const d=await KS.api(follow?{action:"followup",token:S.token,ref:current,text}:{action:"ask",token:S.token,text,conv});w.remove();
