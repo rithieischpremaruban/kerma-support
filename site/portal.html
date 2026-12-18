@@ -161,6 +161,7 @@ footer{display:none}
 #chat>.m-me{animation:km-msg-me .32s var(--spring) both}
 #chat>.m-bot,#chat>.sugg,#chat>.pv{animation:km-msg .36s var(--ease) both}
 @keyframes km-msg{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.verdict{display:block;font-weight:600;color:var(--ink)}
 .working{display:inline-flex;align-items:center;gap:10px}.working .wl{font-size:14px;color:var(--ink3)}
 .working .wl.in{animation:km-msg .3s var(--ease) both}
 #chat .rcard,#chat .rhist{animation:km-msg .4s var(--ease) .12s both}
@@ -225,7 +226,7 @@ footer{display:none}
 <script>
 const $=KS.$, esc=KS.esc;
 // Replay links read as a short link, not a three line address
-const linky=t=>esc(t).replace(/(https:\/\/prod-us\.teq-platform\.kerma\.games\/(?:launch|game)\/replay\?[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">Open replay</a>');
+const linky=t=>esc(t).replace(/^((?:Settled|Settled in)[^\n]*)/,'<b class="verdict">$1</b>').replace(/(https:\/\/prod-us\.teq-platform\.kerma\.games\/(?:launch|game)\/replay\?[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">Open replay</a>');
 (()=>{const f=document.createElement("link");f.rel="icon";f.href=KS.MARK;document.head.appendChild(f);})();
 let S=null,T=[],timer,current=null,conv=null;
 try{const s=JSON.parse(localStorage.getItem("ks_session")||"null");if(s&&s.exp>Date.now())S=s;}catch(e){}
