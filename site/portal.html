@@ -293,7 +293,15 @@ a.fchip:hover{background:rgba(0,0,0,.1)}
 body,button,input,textarea,select{font-family:"Geist Variable","Geist",-apple-system,"SF Pro Text",system-ui,sans-serif;font-feature-settings:"ss01","cv11"}
 code,.req .t2 code,.bulk code{font-family:"Geist Mono Variable","Geist Mono",ui-monospace,"SF Mono",monospace}
 </style>
-<link rel="preload" href="/assets/fonts/plex-400.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/assets/theme.css" id="ks-theme"><script>try{if(new URLSearchParams(location.search).get("look")==="classic")document.getElementById("ks-theme").disabled=true}catch(e){}</script><script src="/assets/tour.js" defer></script></head>
+<link rel="preload" href="/assets/fonts/plex-400.woff2" as="font" type="font/woff2" crossorigin><style>
+/* Support Center keeps its chat look; only the details that read as generated are gone */
+.hello img{display:none}
+.auth:before,.auth:after{display:none!important}
+.acct .ini{background:var(--ink)!important;box-shadow:none!important;border-radius:8px!important}
+.req .t2 i{display:none!important}
+.verdict{font-size:16.5px!important;margin-bottom:4px}
+.verdict.yes{color:var(--ok)!important}.verdict.no{color:var(--bad)!important}
+</style><script src="/assets/tour.js" defer></script></head>
 <body>
 <main>
   <section class="oplogin" id="oplogin" hidden>
