@@ -218,3 +218,6 @@ body.side main .chips .chip{height:28px}
 .nums{gap:28px!important}
 .nums>a{border:0!important;border-top:1px solid var(--ink)!important;box-shadow:none!important;background:none!important;padding:12px 0 0!important}
 .nums>a:hover .num{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+body.side main section:not(.panel){border-radius:0!important;box-shadow:none!important}
+body.side main section.box,body.side main .sum,body.side main .short{border:0!important;border-top:1px solid var(--ink)!important;background:#fff!important}
+.blocked,.blk{border-radius:0!important}
