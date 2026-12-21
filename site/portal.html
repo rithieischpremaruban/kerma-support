@@ -293,7 +293,7 @@ a.fchip:hover{background:rgba(0,0,0,.1)}
 body,button,input,textarea,select{font-family:"Geist Variable","Geist",-apple-system,"SF Pro Text",system-ui,sans-serif;font-feature-settings:"ss01","cv11"}
 code,.req .t2 code,.bulk code{font-family:"Geist Mono Variable","Geist Mono",ui-monospace,"SF Mono",monospace}
 </style>
-<link rel="preload" href="/assets/fonts/plex-400.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/assets/theme.css"></head>
+<link rel="preload" href="/assets/fonts/plex-400.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/assets/theme.css"><script src="/assets/tour.js" defer></script></head>
 <body>
 <main>
   <section class="oplogin" id="oplogin" hidden>
@@ -326,6 +326,7 @@ code,.req .t2 code,.bulk code{font-family:"Geist Mono Variable","Geist Mono",ui-
           <button class="mi" type="button" id="exp" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></svg><span data-t="Download requests (CSV)">Download requests (CSV)</span></button>
           <div id="demoblock"><div class="msep"></div><div class="mlab">Kerma team</div>
             <button class="mi" type="button" id="out" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>Switch operator</button>
+            <button class="mi" type="button" role="menuitem" onclick="acct(false);KSTour.start()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z"/></svg>Start demo tour</button>
             <a class="mi" href="/console" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Back office</a><span class="chips" id="examples" hidden></span></div>
           <button class="mi" type="button" id="signout" role="menuitem" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h3.5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H14M10 16l4-4-4-4M14 12H4.5"/></svg><span data-t="Sign out">Sign out</span></button>
         </div>
@@ -442,6 +443,8 @@ async function signin(email){
   S={token:d.token,user:d.user,operator:d.operator,exp:Date.now()+12*3600e3};try{localStorage.setItem("ks_session",JSON.stringify(S))}catch(e){}
   render();return true;
 }
+// Hooks for the demo tour (assets/tour.js)
+window.KSDemo={ready:()=>!!(S&&S.operator&&!$("#app").hidden),fresh:()=>{current=null;newConversation();},send:t=>{current=null;newConversation();send(t);},open:r=>openTicket(r),lang:l=>setLang(l)};
 function demoChips(){
   $("#examples").innerHTML="";(S.operator.examples||[]).forEach(([l,t])=>{const b=document.createElement("button");b.className="chip";b.type="button";b.textContent=L(l);b.title=L(t);b.onclick=()=>{acct(false);newConversation();send(L(t))};$("#examples").appendChild(b);});
 }
