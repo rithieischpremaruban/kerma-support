@@ -215,3 +215,6 @@ body.side main .grid,body.side main #kstats{gap:28px!important}
 .mode.tourlink:hover{background:var(--soft)!important}
 body.side main .chips .chip{height:28px}
 .panel .tiles>*{border:0!important;border-top:1px solid var(--line)!important;background:#fff!important}
+.nums{gap:28px!important}
+.nums>a{border:0!important;border-top:1px solid var(--ink)!important;box-shadow:none!important;background:none!important;padding:12px 0 0!important}
+.nums>a:hover .num{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
