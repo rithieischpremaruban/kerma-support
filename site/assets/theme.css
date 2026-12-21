@@ -194,3 +194,24 @@ body.side .nav .links a[aria-current]{color:var(--ink)!important}
   .m-bot .nm,.m-bot .bd{grid-column:1}
   .sugg,.sent,.fb{margin-left:0!important;padding-left:0!important}
 }
+
+/* ---------- back office, flattened: figures and lists on rules, no boxes ---------- */
+body.side main .card,body.side main section.card,body.side main .stat,body.side main a.stat,body.side main #kstats>*{border-radius:0!important;box-shadow:none!important;border:0!important;border-top:1px solid var(--ink)!important;background:#fff!important;color:var(--ink)!important}
+body.side main #kstats>*:first-child *,body.side main #kstats>* *{color:inherit!important}
+body.side main a[href]:not(.btn):not(.chip):not(.tag):not(.mode){border-radius:0!important}
+body.side main .grid,body.side main #kstats{gap:28px!important}
+.ovneed{padding:14px 0 0!important}
+.ovneed h2,.ovflow h2{font-size:15px!important;font-weight:600!important;letter-spacing:0!important}
+.nrow{background:none!important;border-radius:0!important;border-bottom:1px solid var(--line)!important;padding-left:10px!important;padding-right:0!important;margin:0!important}
+.nrow.p1{box-shadow:inset 2px 0 0 var(--bad)!important}
+.nrow:hover{background:var(--soft2)!important}
+.ovflow{background:#fff!important;color:var(--ink)!important;border-radius:0!important;border-top:1px solid var(--ink)!important;padding:14px 0 0!important;box-shadow:none!important}
+.ovflow *{color:var(--ink)!important}
+.ovflow li span{color:var(--ink2)!important}
+.ovflow ol{counter-reset:s}
+.ovflow li:before{background:none!important;color:var(--ink)!important;font-family:var(--mono)!important;font-weight:500!important;border-radius:0!important;box-shadow:none!important;border:1px solid var(--line2)!important}
+.ochip{color:var(--ink2)!important;border:0!important}
+.mode.tourlink{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:var(--rs)!important;box-shadow:inset 0 0 0 1px var(--ink)!important;color:var(--ink)!important;background:#fff!important;font-size:13px;font-weight:500;text-decoration:none}
+.mode.tourlink:hover{background:var(--soft)!important}
+body.side main .chips .chip{height:28px}
+.panel .tiles>*{border:0!important;border-top:1px solid var(--line)!important;background:#fff!important}
