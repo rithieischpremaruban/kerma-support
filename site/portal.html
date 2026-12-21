@@ -414,7 +414,8 @@ function setFresh(on){$("#mainc").classList.toggle("fresh",on);if(!on&&!current&
 function me(text){const d=document.createElement("div");d.className="m-me";d.dataset.who=(S&&S.operator&&S.operator.label)||"You";d.textContent=text;$("#chat").appendChild(d);scroll();return d;}
 function bot(html,meta,team,at){
   const d=document.createElement("div");d.className="m-bot"+(team?" team":"");
-  d.innerHTML='<span class="av" aria-hidden="true"></span><span class="nm">'+(team?"Kerma team":"Kerma Support")+(at?"<small>"+when(at)+"</small>":"")+'</span><div class="bd">'+html+(meta?'<div class="meta">'+meta+"</div>":"")+"</div>";
+  d.dataset.who=team?"Kerma team":"Kerma Support";if(at)d.dataset.when=when(at);
+  d.innerHTML='<span class="av" aria-hidden="true">'+(team?"K":'<img src="'+KS.MARK+'" alt="">')+'</span><div class="bd"><span class="nm">'+(team?"Kerma team":"Kerma Support")+(at?"<small>"+when(at)+"</small>":"")+"</span>"+html+(meta?'<div class="meta">'+meta+"</div>":"")+"</div>";
   $("#chat").appendChild(d);scroll();return d;
 }
 function scroll(){const s=$("#stage");s.scrollTop=s.scrollHeight;}

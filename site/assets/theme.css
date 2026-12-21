@@ -138,10 +138,9 @@ body.side .nav .links a[aria-current]{color:var(--ink)!important}
 .m-me:before{content:attr(data-who);position:absolute;left:0;top:16px;width:120px;font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .m-bot{display:grid!important;grid-template-columns:120px 1fr;gap:12px!important;padding:16px 0;border-bottom:1px solid var(--line)}
 .m-bot .av{display:none!important}
-.m-bot .nm{grid-column:1;grid-row:1;font-size:13px!important;font-weight:600!important;margin:0!important}
-.m-bot .nm small{display:block;margin:2px 0 0!important;font-size:12px}
+.m-bot:before{content:attr(data-who) "\A" attr(data-when);white-space:pre;grid-column:1;font-size:13px;font-weight:600;line-height:1.5;color:var(--ink)}
 .m-bot .bd{grid-column:2;font-size:15px!important;line-height:1.6!important}
-.m-bot .bd>.nm{display:none}
+.m-bot .bd>.nm{display:none!important}
 .m-bot.team .nm{color:var(--ink)}
 .verdict{font-size:19px!important;font-weight:600!important;line-height:1.35!important;letter-spacing:-.005em;margin:0 0 10px!important;padding:0 0 10px;border-bottom:1px solid var(--line)}
 .verdict.yes{color:var(--ok)}.verdict.no{color:var(--bad)}
