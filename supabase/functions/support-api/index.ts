@@ -266,8 +266,10 @@ async function think(text: string, history: Msg[], opLabel: string, brands: stri
   try {
     const j = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1));
     const action = ["answer", "ask", "round", "draft"].includes(j.action) ? j.action : "ask";
+    // Numbers in an answer may come from the game data or from approved knowledge entries the answer cites
+    const cited = (kb ?? []).filter((k) => Array.isArray(j.sources) && j.sources.map(String).includes(k.slug)).map((k) => k.body).join("\n");
     const d = j.draft && typeof j.draft === "object" ? { kind: ["change", "question", "incident", "round_search", "other"].includes(j.draft.kind) ? j.draft.kind : "other", title: String(j.draft.title ?? "").trim().slice(0, 90), details: String(j.draft.details ?? "").trim().slice(0, 2000) } : null;
-    return { lang: String(j.lang || "en").slice(0, 5).toLowerCase(), action, reply: String(j.reply ?? "").trim().slice(0, 2500), sources: Array.isArray(j.sources) ? j.sources.map(String).slice(0, 8) : [], confident: j.confident === true, suggestions: Array.isArray(j.suggestions) ? j.suggestions.map((x: unknown) => String(x).trim().slice(0, 80)).filter((x: string) => x && !PLACEHOLDER.test(x)).slice(0, 3) : [], facts: games + "\n" + history.map((x) => x.text).join("\n") + "\n" + text, draft: action === "draft" ? (d ?? { kind: "other", title: text.split("\n")[0].slice(0, 90), details: text }) : d };
+    return { lang: String(j.lang || "en").slice(0, 5).toLowerCase(), action, reply: String(j.reply ?? "").trim().slice(0, 2500), sources: Array.isArray(j.sources) ? j.sources.map(String).slice(0, 8) : [], confident: j.confident === true, suggestions: Array.isArray(j.suggestions) ? j.suggestions.map((x: unknown) => String(x).trim().slice(0, 80)).filter((x: string) => x && !PLACEHOLDER.test(x)).slice(0, 3) : [], facts: games + "\n" + cited + "\n" + history.map((x) => x.text).join("\n") + "\n" + text, draft: action === "draft" ? (d ?? { kind: "other", title: text.split("\n")[0].slice(0, 90), details: text }) : d };
   } catch { console.error("think parse", out.slice(0, 200)); return null; }
 }
 
@@ -1180,7 +1182,7 @@ Deno.serve(async (req) => {
           if (bad.length) console.error("number check", bad.join(","), plan.reply.slice(0, 200));
           if (plan.confident && !review && !bad.length) return done({ lang, answered: true, reply: plan.reply, suggestions: sug, label: fromGames ? "Answered from the game data" : "Answered from the knowledge base", priority: "AUTO", ...(dry ? { sources: plan.sources } : {}) });
           // Not sure, or answers from the knowledge base are reviewed: a colleague checks the drafted answer
-          answerDraft = plan.reply + (fromGames && untraceable(plan.reply, plan.facts).length ? `\n[Number check: ${untraceable(plan.reply, plan.facts).join(", ")} not found in the game data]` : "");
+          answerDraft = plan.reply + (fromGames && untraceable(plan.reply, plan.facts).length ? `\n[Number check: ${untraceable(plan.reply, plan.facts).join(", ")} not found in the game data or the cited knowledge]` : "");
           plan.action = "draft";
           plan.draft = plan.draft ?? { kind: "question", title: text.split("\n")[0], details: text };
           plan.reply = await say("A Kerma colleague checks the answer before you get it." + PREP, lang);
