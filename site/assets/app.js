@@ -182,7 +182,7 @@ window.KS = window.KS || {};
     const nav = document.createElement("header");
     nav.className = "nav";
     nav.innerHTML = '<div class="in"><a class="brand" href="/" aria-label="Kerma Support Team home"><img src="' + KS.LOGO + '" alt="Kerma"><span>Support Team</span></a>' +
-      '<nav class="links" aria-label="Main">' + links.map((l) => a(l[0], l[1])).join("") + '</nav><div class="me"><span class="mode" title="Answers are reviewed by Kerma before anything reaches operators"><i></i>Demo mode</span><span id="ks-user"></span></div>' +
+      '<nav class="links" aria-label="Main">' + links.map((l) => a(l[0], l[1])).join("") + '</nav><div class="me"><a class="mode tourlink" href="/portal?tour=1" title="Walk through every scenario live">Start demo tour</a><span id="ks-user"></span></div>' +
       '<button class="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span></button></div>';
     const sheet = document.createElement("div");
     sheet.className = "sheet";
@@ -197,7 +197,7 @@ window.KS = window.KS || {};
     const b = $(".burger", nav);
     b.onclick = () => { const o = sheet.classList.toggle("open"); b.setAttribute("aria-expanded", o); };
     const f = document.createElement("footer");
-    f.innerHTML = '<div class="wrap"><span>© 2026 Kerma Games · Support Team</span><span>Demo mode: round data is read, never changed. Nothing reaches operators without review.</span></div>';
+    f.innerHTML = '<div class="wrap"><span>Kerma Games support team</span><span>Demo mode. Round data is read only and nothing reaches operators without review.</span></div>';
     const addF = () => document.body.append(f);
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addF); else addF();
     KS.paintUser();
