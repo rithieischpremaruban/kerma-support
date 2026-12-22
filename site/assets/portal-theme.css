@@ -119,3 +119,4 @@ body{background:var(--soft);color:var(--ink);letter-spacing:-.011em}
 .composer:focus-within{box-shadow:0 0 0 1.5px #aeb5bd,0 2px 12px rgba(25,28,31,.05)}
 .fb button{border:0;background:var(--soft2);font-weight:600;padding:9px 16px;font-size:13.5px}.fb button.y{background:var(--ink);color:#fff}.fb textarea{border:0;background:var(--soft2);border-radius:14px;padding:11px 14px}
 .main.fresh .known{margin-bottom:28px}
+.mlab{text-transform:none!important;letter-spacing:0!important;font-size:12.5px!important;font-weight:500!important;color:var(--ink3)!important}

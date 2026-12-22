@@ -659,7 +659,7 @@ async function chooser(){
   const ops=(d.operators||[]).filter(o=>users.some(u=>u.operator_key===o.key)).sort((a,b)=>(b.key==="demo")-(a.key==="demo"));
   $("#ops").innerHTML="";
   if(!ops.length){$("#ops").innerHTML='<div class="empty"><b>No operators yet</b>Add one on the Operators page.</div>';return;}
-  ops.forEach(o=>{const u=users.find(x=>x.operator_key===o.key);const b=document.createElement("button");b.className="card";b.type="button";b.style.cssText="text-align:left;border:0;cursor:pointer;font:inherit";b.innerHTML='<h3>'+esc(o.label)+'</h3><p class="small">Wallets: '+esc((o.wallets||[]).join(", "))+'</p><p class="small" style="margin-top:10px;color:var(--acc);font-weight:600">Open as '+esc(o.label)+" →</p>";b.dataset.op=o.key;b.onclick=()=>signin(u.email);$("#ops").appendChild(b);});
+  ops.forEach(o=>{const u=users.find(x=>x.operator_key===o.key);const b=document.createElement("button");b.className="card";b.type="button";b.style.cssText="text-align:left;border:0;cursor:pointer;font:inherit";b.innerHTML='<h3>'+esc(o.label)+'</h3><p class="small">Wallets: '+esc((o.wallets||[]).join(", "))+'</p><p class="small" style="margin-top:10px;color:var(--acc);font-weight:600">Open as '+esc(o.label)+"</p>";b.dataset.op=o.key;b.onclick=()=>signin(u.email);$("#ops").appendChild(b);});
 }
 
 // ---------- known issues, solved / reopen, export ----------
