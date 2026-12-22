@@ -182,7 +182,7 @@ window.KS = window.KS || {};
     const nav = document.createElement("header");
     nav.className = "nav";
     nav.innerHTML = '<div class="in"><a class="brand" href="/" aria-label="Kerma Support Team home"><img src="' + KS.LOGO + '" alt="Kerma"><span>Support Team</span></a>' +
-      '<nav class="links" aria-label="Main">' + links.map((l) => a(l[0], l[1])).join("") + '</nav><div class="me"><a class="mode tourlink" href="/console?tour=bo" title="Walk through the back office. The full tour starts in the Support Center menu.">Back office tour</a><span id="ks-user"></span></div>' +
+      '<nav class="links" aria-label="Main">' + links.map((l) => a(l[0], l[1])).join("") + '</nav><div class="me"><a class="mode tourlink" href="/console?tour=bo" title="Walk through the back office. The full tour starts in the Support Center menu.">Back office tour</a><button class="mode tourlink" id="ks-reset" type="button" title="Puts the three open demo tickets back with fresh deadlines and archives the tickets created while testing">Reset demo</button><span id="ks-user"></span></div>' +
       '<button class="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span></button></div>';
     const sheet = document.createElement("div");
     sheet.className = "sheet";
@@ -200,6 +200,16 @@ window.KS = window.KS || {};
     f.innerHTML = '<div class="wrap"><span>Kerma Games support team</span><span>Demo mode. Round data is read only and nothing reaches operators without review.</span></div>';
     const addF = () => document.body.append(f);
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addF); else addF();
+    // Reset demo asks once more on the button itself, then reloads so every page shows the fresh state
+    const rb = $("#ks-reset", nav);
+    if (rb) { let armed = 0; rb.onclick = async () => {
+      if (Date.now() - armed > 4000) { armed = Date.now(); rb.textContent = "Click again to reset"; setTimeout(() => { if (Date.now() - armed >= 4000) rb.textContent = "Reset demo"; }, 4100); return; }
+      rb.disabled = true; rb.textContent = "Resetting…";
+      const d = await KS.staffApi({ action: "demo_reset" });
+      if (d.error) { rb.disabled = false; rb.textContent = "Reset demo"; KS.toast(d.error); return; }
+      try { localStorage.removeItem("ks_tour"); localStorage.removeItem("ks_known_off"); } catch (e) {}
+      rb.textContent = "Done"; setTimeout(() => location.reload(), 500);
+    }; }
     KS.paintUser();
     if (KS.staff) { const so = document.createElement("a"); so.href = "#"; so.textContent = "Sign out (" + KS.staff.name + ")"; so.onclick = (e) => { e.preventDefault(); KS.signOut(); }; sheet.appendChild(so); }
     const fav = document.createElement("link"); fav.rel = "icon"; fav.href = KS.MARK; document.head.appendChild(fav);
