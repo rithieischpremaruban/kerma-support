@@ -80,7 +80,7 @@
   const here=()=>location.pathname.replace(/\.html$/,"").replace(/\/index$/,"/")||"/";
   const pathOf=p=>p.split("?")[0];
   const calm=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let st=get(), card=null, spot=null, tick=null, target=null, waitT=null, token=0, justRan=false;
+  let st=get(), card=null, spot=null, tick=null, target=null, waitT=null, token=0, justRan=false, picked=false;
 
   function css(){
     if(document.getElementById("ks-tour-css"))return;
@@ -184,7 +184,9 @@
   function act(s){
     const D=window.KSDemo;const r=s.run||{};
     if(pathOf(s.page)==="/portal"){
-      if(!D||!D.ready()){setTimeout(()=>act(s),350);return false;}
+      // The tour runs as the demo operator: pick it if the operator list is showing, and stay hidden until the Support Center is open
+      if(!D||!D.ready()){if(card)card.style.visibility="hidden";const b=!picked&&document.querySelector('#ops [data-op="demo"]');if(b){picked=true;b.click();}setTimeout(()=>act(s),350);return false;}
+      if(card)card.style.visibility="";
       if(r.fresh)D.fresh();
       if(r.send)D.send(r.send);
       if(r.open)D.open(r.open);
@@ -224,7 +226,9 @@
     st=get();if(!st)return;
     st.i=Math.max(0,Math.min(STEPS.length-1,st.i||0));st.p=Math.max(0,Math.min(STEPS[st.i].pts.length-1,st.p||0));
     ui();
-    if(st.pending){st.pending=false;put(st);render(false);place();act(STEPS[st.i]);}else show(1);
+    if(st.pending){st.pending=false;put(st);render(false);place();act(STEPS[st.i]);}
+    else if(pathOf(STEPS[st.i].page)==="/portal"&&!(window.KSDemo&&window.KSDemo.ready())){render(false);place();act({page:"/portal"});}
+    else show(1);
   }
   document.addEventListener("keydown",e=>{if(!st||!card)return;if(e.target.closest&&e.target.closest("input,textarea,select,[contenteditable]"))return;
     if(e.key==="ArrowRight"){e.preventDefault();next();}else if(e.key==="ArrowLeft"){e.preventDefault();back();}else if(e.key==="Escape"&&!document.querySelector(".menu:not([hidden]),.panel.open"))end();});
