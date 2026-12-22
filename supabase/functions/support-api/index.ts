@@ -44,6 +44,10 @@ async function domainOk(email: string) {
   const at = email.lastIndexOf("@");
   return at > 0 && /^[a-z0-9._%+]+@[a-z0-9.]+$/.test(email) && doms.includes(email.slice(at + 1));
 }
+async function liveOperatorEntries(slugs: string[]) {
+  const { data } = await db.from("support_kb").select("slug").in("slug", slugs).eq("active", true).eq("audience", "operator");
+  return (data ?? []).length === new Set(slugs).size;
+}
 async function setting(key: string) {
   const { data } = await db.from("support_settings").select("value").eq("key", key).maybeSingle();
   return data?.value ?? null;
@@ -1177,12 +1181,18 @@ Deno.serve(async (req) => {
         let answerDraft: string | null = null;
         if (plan.action === "answer") {
           const fromGames = plan.sources.includes("games");
-          const review = fromGames ? false : dry && body.review === "off" ? false : (await setting("review_mode")) !== "off";
-          const bad = fromGames ? untraceable(plan.reply, plan.facts) : [];
+          // An answer from the knowledge base goes out on its own only when the team has switched that kind on
+          // (after it was approved unchanged often enough), and only if every cited entry is a live operator entry
+          const auto = String((await setting("auto_categories")) ?? "").split(",").map((x) => x.trim()).includes("kb_answer");
+          const kbCited = plan.sources.filter((x) => x !== "games");
+          const kbOk = kbCited.length > 0 && await liveOperatorEntries(kbCited);
+          const review = fromGames ? false : dry && body.review === "off" ? false : (await setting("review_mode")) !== "off" && !(auto && kbOk);
+          // Every number must be traceable to the game data or the cited knowledge, whatever the source
+          const bad = untraceable(plan.reply, plan.facts);
           if (bad.length) console.error("number check", bad.join(","), plan.reply.slice(0, 200));
-          if (plan.confident && !review && !bad.length) return done({ lang, answered: true, reply: plan.reply, suggestions: sug, label: fromGames ? "Answered from the game data" : "Answered from the knowledge base", priority: "AUTO", ...(dry ? { sources: plan.sources } : {}) });
+          if (plan.confident && !review && !bad.length && (fromGames || kbOk)) return done({ lang, answered: true, reply: plan.reply, suggestions: sug, label: fromGames ? "Answered from the game data" : "Answered from the knowledge base", priority: "AUTO", ...(dry ? { sources: plan.sources } : {}) });
           // Not sure, or answers from the knowledge base are reviewed: a colleague checks the drafted answer
-          answerDraft = plan.reply + (fromGames && untraceable(plan.reply, plan.facts).length ? `\n[Number check: ${untraceable(plan.reply, plan.facts).join(", ")} not found in the game data or the cited knowledge]` : "");
+          answerDraft = plan.reply + (bad.length ? `\n[Number check: ${bad.join(", ")} not found in the game data or the cited knowledge]` : "");
           plan.action = "draft";
           plan.draft = plan.draft ?? { kind: "question", title: text.split("\n")[0], details: text };
           plan.reply = await say("A Kerma colleague checks the answer before you get it." + PREP, lang);
@@ -1322,6 +1332,25 @@ Deno.serve(async (req) => {
       const gm = new Map((rc ?? []).map((r) => [r.round_id, r.game]));
       const portal = (tk ?? []).filter((t) => !demo.has(t.operator_key)).map((t) => ({ id: null, operator_key: t.operator_key, reported_on: String(t.created_at).slice(0, 10), game: t.round_id && gm.get(t.round_id) ? gameName(gm.get(t.round_id) as string) : "Not named", issue_type: KIND_TYPE[t.kind] ?? "Other", rounds: t.round_id ? 1 : 0, source: "portal", source_url: `${SITE}/console?t=${t.ref}` }));
       return json({ issues: [...(issues ?? []), ...portal], defects: defects ?? [], operators: (ops ?? []).filter((o) => !o.demo).map((o) => ({ key: o.key, label: o.label })), types: ISSUE_TYPES, games: (games ?? []).map((g) => g.name), volume: volume ?? [] });
+    }
+    if (a === "review_stats") {
+      const me = await staff(req);
+      if (!me) return json({ error: "Kerma team sign in needed." }, 401);
+      const days = Math.min(90, Math.max(7, Number(body.days) || 21));
+      const since = new Date(Date.now() - days * 86400000).toISOString();
+      const [{ data: log }, { data: ops }, { data: autoTk }] = await Promise.all([
+        db.from("support_review_log").select("at, kind, outcome, operator_key").gte("at", since),
+        db.from("support_operators").select("key, demo"),
+        db.from("support_tickets").select("kind, label, operator_key").eq("priority", "AUTO").gte("created_at", since),
+      ]);
+      const demo = new Set((ops ?? []).filter((o) => o.demo).map((o) => o.key));
+      const rows = (log ?? []).filter((r) => !demo.has(r.operator_key));
+      const by: Record<string, { kind: string; unchanged: number; edited: number; discarded: number }> = {};
+      for (const r of rows) { const k = r.kind; by[k] ??= { kind: k, unchanged: 0, edited: 0, discarded: 0 }; by[k][r.outcome as "unchanged"]++; }
+      const auto = String((await setting("auto_categories")) ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+      const autoSent: Record<string, number> = {};
+      for (const t of (autoTk ?? []).filter((t) => !demo.has(t.operator_key))) autoSent[String(t.label)] = (autoSent[String(t.label)] ?? 0) + 1;
+      return json({ days, since, categories: Object.values(by), never: [...CRITICAL], auto, auto_sent: autoSent, review_mode: await setting("review_mode") });
     }
     if (a === "kb_list" || a === "kb_save") {
       const me = await staff(req);
