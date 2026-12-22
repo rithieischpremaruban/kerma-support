@@ -22,6 +22,7 @@
     {page:"/knowledge",title:"Where the answers come from",text:"Built from what Kerma's engineers already answer in Slack and Telegram. New entries wait for approval; internal entries are never shown to operators."},
     {page:"/issues",title:"What the requests add up to",text:"Reports are counted per game and per 1,000 players, so a product problem shows up before it becomes a pile of tickets."},
     {page:"/operators",title:"Channels per operator",text:"The Support Center, Slack and Telegram. In Telegram the system only reads; it never writes there."},
+    {page:"/insights",title:"How much the assistant can do alone",text:"Every prepared answer a person sends unchanged, edits or drops is counted per kind of request. A kind may answer on its own only after 20 unchanged answers in a row. Money, settings and outages always stay with a person.",hl:"#review"},
     {page:"/",title:"Summary",text:"Answers backed by round data in seconds. Everything else arrives prepared for a person. Nothing is sent, changed or paid without Kerma."}
   ];
   const get=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){return null}};
@@ -97,11 +98,18 @@ html.touring .shell{height:calc(100dvh - 76px)!important}
     draw();act(s);
   }
   function end(){const s=STEPS[st.i];if(s&&s.leave&&s.leave.lang&&window.KSDemo)window.KSDemo.lang(s.leave.lang);put(null);st=null;clearHl();if(bar)bar.remove();bar=null;document.documentElement.classList.remove("touring");}
-  function start(){st={i:0};put(st);go(0);}
+  const BO=STEPS.findIndex(x=>x.page!=="/portal");
+  function start(from){const i=from==="bo"?BO:0;st={i};put(st);go(i);}
   window.KSTour={start,end};
+  // The tour only shows once someone is signed in: never on a sign in screen
+  const signedIn=()=>{const ok=k=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");return !!(v&&v.exp>Date.now())}catch(e){return false}};
+    if(document.body.classList.contains("locked")||document.querySelector(".auth:not([hidden]),#auth:not([hidden]),#oplogin:not([hidden])"))return false;
+    return ok("ks_staff")||ok("ks_session");};
   function boot(){
     css();
-    if(new URLSearchParams(location.search).get("tour")==="1"){start();return;}
+    if(!signedIn()){setTimeout(boot,700);return;}
+    const q=new URLSearchParams(location.search).get("tour");
+    if(q==="1"||q==="bo"){history.replaceState(null,"",location.pathname+location.search.replace(/[?&]tour=(1|bo)/,"").replace(/^&/,"?"));start(q==="bo"?"bo":0);return;}
     st=get();if(!st)return;
     draw();
     if(st.pending){st.pending=false;put(st);act(STEPS[st.i]);}
