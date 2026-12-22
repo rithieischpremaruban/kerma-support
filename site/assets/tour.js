@@ -54,9 +54,10 @@
       P("#filters","One click to see only what waits for approval or only the critical ones.",{opt:1}),
       P("#blocked","Attempts to look up another operator's round are logged here.",{opt:1})]},
     {page:"/console?t=KS-00002",title:"One request in detail",pts:[
-      P("#pbody table","The wallet steps of the round and the wallet's own answer. The engineer does not have to open ClickHouse."),
-      P("#pbody .note.warn","Money is involved, so this is marked critical: nothing reaches the operator until a person approves.",{opt:1,pick:"first"}),
-      P("#prep","The answer the assistant proposes. Edit it here if it is not right."),
+      P("#pbody .now","The three things anyone needs first: who the request waits on, when the answer is due, and who owns it."),
+      P("#pbody table","The issue with its proof: the wallet steps of the round and the wallet's own answer. Nobody has to open ClickHouse."),
+      P("#pbody .note.warn","What to do now, in plain steps. Money is involved, so nothing reaches the operator until a person approves.",{opt:1,pick:"first"}),
+      P("#prep","The answer the assistant prepared. Edit it here if it is not right."),
       P("#psave","Only this click sends it to the operator. Slack has the same button.")]},
     {page:"/knowledge",title:"Where the answers come from",pts:[
       P("#kstats","The assistant answers only from entries that are live. New ones found in Slack, Telegram and ClickHouse wait here."),
