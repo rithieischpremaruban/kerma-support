@@ -1333,6 +1333,14 @@ Deno.serve(async (req) => {
       const portal = (tk ?? []).filter((t) => !demo.has(t.operator_key)).map((t) => ({ id: null, operator_key: t.operator_key, reported_on: String(t.created_at).slice(0, 10), game: t.round_id && gm.get(t.round_id) ? gameName(gm.get(t.round_id) as string) : "Not named", issue_type: KIND_TYPE[t.kind] ?? "Other", rounds: t.round_id ? 1 : 0, source: "portal", source_url: `${SITE}/console?t=${t.ref}` }));
       return json({ issues: [...(issues ?? []), ...portal], defects: defects ?? [], operators: (ops ?? []).filter((o) => !o.demo).map((o) => ({ key: o.key, label: o.label })), types: ISSUE_TYPES, games: (games ?? []).map((g) => g.name), volume: volume ?? [] });
     }
+    // Puts the demo back to its starting point: the five demo tickets as they were, fresh deadlines, everything else archived
+    if (a === "demo_reset") {
+      const me = await staff(req);
+      if (!me) return json({ error: "Kerma team sign in needed." }, 401);
+      const { data, error } = await db.rpc("support_demo_reset");
+      if (error) { console.error("demo_reset", error.message); return json({ error: "The demo could not be reset." }, 500); }
+      return json(data);
+    }
     if (a === "review_stats") {
       const me = await staff(req);
       if (!me) return json({ error: "Kerma team sign in needed." }, 401);
