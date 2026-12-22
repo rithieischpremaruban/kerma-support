@@ -10,13 +10,13 @@
       P("#topics","The most common requests are one click away. In this demo each card runs a real scenario against real round data.",{opt:1}),
       P("#tickets","Every request of this operator with its status and when the answer is due. Nothing gets lost in a chat channel.",{opt:1})]},
     {page:"/portal",title:"A game question",run:{send:"What's the RTP and max win of Scorching Stampede?"},pts:[
-      P(".m-bot","Answered in seconds from Kerma's game sheet. RTP, max win, volatility and bet range are quoted from the data, and every number is checked against it before the operator sees the answer."),
+      P(".m-bot","Answered in seconds from Kerma's game sheet. The figures are quoted from the data, and every number is checked against it before the operator sees the answer."),
       P(".sugg","Likely follow up questions, one click each.",{opt:1})]},
     {page:"/portal",title:"A player says a win was not paid",run:{send:"Player says round 67827915-1cb5-4118-ba66-78d24fb7e95a was not paid"},pts:[
       P(".verdict","The verdict comes first: this round was settled. The operator has the answer in one line."),
       P(".rcard","The round as Kerma recorded it: game, bet, win and result, read live when the operator asked."),
       P(".rhist","The proof. Each wallet step of the round and what the operator's wallet answered. Click to open it.",{opt:1}),
-      P("#tickets .req","Nothing is owed, so the request is logged as solved. No person at Kerma had to touch it.",{opt:1,pick:"first"})]},
+      P("#tickets .req[aria-current=\"true\"]","Nothing is owed, so the request is logged as solved. No person at Kerma had to touch it.",{opt:1,pick:"first"})]},
     {page:"/portal",title:"A win the wallet refused",run:{send:"Player says round dc424ded-f5eb-4024-9dda-d57f12c9e5df was not paid"},pts:[
       P(".verdict","Here the verdict is different: the win is still owed, because the operator's wallet refused the credit."),
       P(".pv","Money is involved, so the assistant does not decide. It drafts a request with the round facts already filled in. Nothing is sent yet."),
@@ -47,9 +47,9 @@
     {page:"/portal",title:"Closing or reopening",run:{open:"KS-00004"},pts:[
       P(".fb","The operator confirms the answer or reopens the request. A reopen sets a new due time and alerts Kerma in Slack.")]},
     {page:"/portal",title:"Three languages",run:{lang:"es"},leave:{lang:"en"},pts:[
-      P("#form","The whole Support Center switches to Spanish or Portuguese. Replies follow the language the operator writes in.")]},
+      P("#tickets","The whole Support Center switches to Spanish or Portuguese. Replies follow the language the operator writes in.")]},
     {page:"/console",title:"Kerma's side: the queue",pts:[
-      P("#stats","What matters right now: open requests, what is overdue, the next deadline, and how many the assistant solved alone."),
+      P("#stats","What matters right now: how many requests need a person, the open P1 and P2, the next deadline, and how many the assistant solved alone."),
       P("#list tbody tr","One row per request that needs a person, ordered by deadline. The round is already checked when it arrives.",{pick:"first"}),
       P("#filters","One click to see only what waits for approval or only the critical ones.",{opt:1}),
       P("#blocked","Attempts to look up another operator's round are logged here.",{opt:1})]},
@@ -67,10 +67,11 @@
       P("#bygame","Per game, so a product problem shows up before it becomes a pile of tickets.",{opt:1}),
       P("#xls","Export for the product and tech teams.",{opt:1})]},
     {page:"/operators",title:"Channels per operator",pts:[
-      P("#ops tbody tr, #ops .trow","Each operator with its wallets and channels: Support Center, Slack and Telegram. In Telegram the system only reads; it never writes there.",{pick:"first"}),
+      P(".tt .trow","Each operator with its wallets and channels: Support Center, Slack and Telegram. In Telegram the system only reads; it never writes there.",{pick:"first"}),
       P("#newop","A new operator is set up here, with the wallets it is allowed to look up.",{opt:1})]},
     {page:"/insights",title:"How much the assistant can do alone",pts:[
-      P("#review","Every prepared answer a person sends unchanged, edits or drops is counted per kind of request. A kind may answer on its own only after 20 unchanged answers in a row. Money, settings and outages always stay with a person.")]},
+      P("#review tbody tr","Every prepared answer a person sends unchanged, edits or drops is counted here, per kind of request. A kind may answer on its own only after 20 unchanged answers in a row.",{pick:"first"}),
+      P("#review tbody tr:nth-child(2)","Money, settings and outages are fixed in the code: always checked by a person, whatever the numbers say.",{opt:1,pick:"first"})]},
     {page:"/",title:"Summary",pts:[
       P("#need","What needs a person right now, on one page.",{opt:1}),
       {text:"Answers backed by round data in seconds. Everything else arrives prepared for a person. Nothing is sent, changed or paid without Kerma."}]}
@@ -85,7 +86,7 @@
   function css(){
     if(document.getElementById("ks-tour-css"))return;
     const s=document.createElement("style");s.id="ks-tour-css";
-    s.textContent=`#ks-spot{position:fixed;z-index:9998;pointer-events:none;border-radius:8px;box-shadow:0 0 0 2px #1c2430,0 0 0 5px #fff,0 0 0 200vmax rgba(28,36,48,.42);transition:left .22s ease,top .22s ease,width .22s ease,height .22s ease,opacity .2s;opacity:0}
+    s.textContent=`#ks-spot{position:fixed;z-index:9998;pointer-events:none;border-radius:8px;box-shadow:0 0 0 2px #1c2430,0 0 0 5px #fff,0 0 0 200vmax rgba(28,36,48,.5);transition:left .22s ease,top .22s ease,width .22s ease,height .22s ease,opacity .2s;opacity:0}
 #ks-card{position:fixed;z-index:9999;width:348px;max-width:calc(100vw - 16px);box-sizing:border-box;background:#1c2430;color:#fff;border-radius:8px;padding:16px 18px 14px;font-family:var(--font,system-ui);box-shadow:0 12px 32px rgba(28,36,48,.28);transition:left .22s ease,top .22s ease}
 #ks-card .k{display:flex;justify-content:space-between;font-family:var(--mono,ui-monospace);font-size:11.5px;color:#9aa6b8;margin-bottom:8px}
 #ks-card h4{margin:0 0 6px;font-size:15.5px;font-weight:600;line-height:1.3;color:#fff}
@@ -139,9 +140,13 @@
     if(!card)return;
     const vw=innerWidth,vh=innerHeight,cw=card.offsetWidth,ch=card.offsetHeight,m=16,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
     const none=()=>{spot.style.opacity=0;card.dataset.side="none";card.style.left=Math.max(8,(vw-cw)/2)+"px";card.style.top=Math.max(8,vh-ch-28)+"px";};
-    if(!target||!document.contains(target)||!visible(target)){none();return;}
+    // A page that redraws replaces the element: find it again
+    if(target&&!document.contains(target)&&st){const pt=STEPS[st.i].pts[st.p];target=pt.sel?find(pt):null;}
+    if(!target||!visible(target)){none();return;}
     const b=target.getBoundingClientRect();
     const r={l:Math.max(b.left-6,4),t:Math.max(b.top-6,4),r:Math.min(b.right+6,vw-4),b:Math.min(b.bottom+6,vh-4)};
+    // Stay inside the scrolling area the element lives in, so the frame never runs over the header or the message box
+    for(let q=target.parentElement;q&&q!==document.body;q=q.parentElement){const o=getComputedStyle(q);if(/auto|scroll|hidden/.test(o.overflowY+o.overflowX)){const c=q.getBoundingClientRect();r.l=Math.max(r.l,c.left);r.t=Math.max(r.t,c.top);r.r=Math.min(r.r,c.right);r.b=Math.min(r.b,c.bottom);}}
     if(r.b-r.t<8||r.r-r.l<8){none();return;}
     spot.style.left=r.l+"px";spot.style.top=r.t+"px";spot.style.width=(r.r-r.l)+"px";spot.style.height=(r.b-r.t)+"px";spot.style.opacity=1;
     if(vw<=700){card.dataset.side="none";return;}
@@ -170,7 +175,7 @@
       const el=Date.now()-t0,e=el<lead||busy()?null:find(pt);
       if(e){
         justRan=false;target=e;
-        e.scrollIntoView({block:"center",inline:"nearest",behavior:calm()?"auto":"smooth"});
+        e.scrollIntoView({block:e.offsetHeight>innerHeight*.55?"start":"center",inline:"nearest",behavior:calm()?"auto":"smooth"});
         if(ran)render(false);place();return;
       }
       if(el>30000||(!busy()&&el>quiet)){
@@ -230,7 +235,7 @@
     else if(pathOf(STEPS[st.i].page)==="/portal"&&!(window.KSDemo&&window.KSDemo.ready())){render(false);place();act({page:"/portal"});}
     else show(1);
   }
-  document.addEventListener("keydown",e=>{if(!st||!card)return;if(e.target.closest&&e.target.closest("input,textarea,select,[contenteditable]"))return;
+  document.addEventListener("keydown",e=>{if(!st||!card)return;const f=e.target.closest&&e.target.closest("input,textarea,select,[contenteditable]");if(f&&(f.value||f.tagName==="SELECT"||f.isContentEditable))return;
     if(e.key==="ArrowRight"){e.preventDefault();next();}else if(e.key==="ArrowLeft"){e.preventDefault();back();}else if(e.key==="Escape"&&!document.querySelector(".menu:not([hidden]),.panel.open"))end();});
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
 })();
