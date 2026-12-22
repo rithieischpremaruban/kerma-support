@@ -144,5 +144,6 @@ body.side main section.box,body.side main .sum,body.side main .short{border:0!im
 .card .tscroll{padding:0}
 #kstats .stat *{color:inherit}
 #kstats .stat .l,#kstats .stat .small{color:var(--ink2)}
-#kstats .stat[aria-pressed=true]{background:var(--ink)!important;color:#fff!important}
-#kstats .stat[aria-pressed=true] *{color:#fff!important}
+#kstats .stat.kdark{background:var(--ink)!important;color:#fff!important}
+#kstats .stat.kdark *{color:#fff!important}
+#kstats .stat.kdark .l{color:#c3c9d0!important}
