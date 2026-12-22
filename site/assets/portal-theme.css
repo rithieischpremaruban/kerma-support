@@ -115,3 +115,7 @@ body{background:var(--soft);color:var(--ink);letter-spacing:-.011em}
 .ol-f{box-shadow:0 2px 12px rgba(25,28,31,.05)}
 @media(max-width:820px){.hello h1{font-size:30px}.side{background:var(--soft)}}
 @media(prefers-reduced-motion:reduce){.topics.scen button{transition:none}}
+.grp{text-transform:none!important;letter-spacing:0!important}
+.composer:focus-within{box-shadow:0 0 0 1.5px #aeb5bd,0 2px 12px rgba(25,28,31,.05)}
+.fb button{border:0;background:var(--soft2);font-weight:600;padding:9px 16px;font-size:13.5px}.fb button.y{background:var(--ink);color:#fff}.fb textarea{border:0;background:var(--soft2);border-radius:14px;padding:11px 14px}
+.main.fresh .known{margin-bottom:28px}
