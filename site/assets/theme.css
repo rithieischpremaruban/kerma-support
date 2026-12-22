@@ -147,3 +147,5 @@ body.side main section.box,body.side main .sum,body.side main .short{border:0!im
 #kstats .stat.kdark{background:var(--ink)!important;color:#fff!important}
 #kstats .stat.kdark *{color:#fff!important}
 #kstats .stat.kdark .l{color:#c3c9d0!important}
+body.locked .field,.auth .field{border-radius:999px!important;background:#fff!important;box-shadow:0 2px 12px rgba(25,28,31,.05)!important}
+body.locked .field:focus-within,.auth .field:focus-within{box-shadow:0 0 0 1.5px #aeb5bd,0 2px 12px rgba(25,28,31,.05)!important}
