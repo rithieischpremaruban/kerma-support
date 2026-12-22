@@ -136,3 +136,13 @@ body.side main section.box,body.side main .sum,body.side main .short{border:0!im
 #blocked .note{border-radius:var(--r)}
 @media(max-width:560px){.now{grid-template-columns:1fr!important}.panel{right:0;top:0!important;bottom:0;border-radius:0;width:100%}}
 @media(prefers-reduced-motion:reduce){.btn,a.stat,.nums>a{transition:none}}
+
+/* controls that sit on a white surface are grey; on the canvas they are white */
+.card .chip,.tscroll .chip,section .chip,#filters .chip{background:var(--soft2)}
+.card .chip[aria-pressed=true],#filters .chip[aria-pressed=true]{background:var(--ink);color:#fff}
+.card .field,.card input.inp,.card #q,.card select.sel{background:var(--soft2)!important}
+.card .tscroll{padding:0}
+#kstats .stat *{color:inherit}
+#kstats .stat .l,#kstats .stat .small{color:var(--ink2)}
+#kstats .stat[aria-pressed=true]{background:var(--ink)!important;color:#fff!important}
+#kstats .stat[aria-pressed=true] *{color:#fff!important}
