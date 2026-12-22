@@ -220,3 +220,4 @@ body.side main .chips .chip{height:28px}
 body.side main section:not(.panel){border-radius:0!important;box-shadow:none!important}
 body.side main section.box,body.side main .sum,body.side main .short{border:0!important;border-top:1px solid var(--ink)!important;background:#fff!important}
 .blocked,.blk{border-radius:0!important}
+body.locked>footer{display:none}

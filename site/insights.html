@@ -5,7 +5,9 @@
 <body>
 <script src="/assets/app.js"></script><script>KS.shell("/insights")</script>
 <main class="wrap glow">
-  <div class="page-head"><span class="eyebrow">Snapshot, 3 Dec 2026 · not updated</span><h1>Where rounds go wrong</h1><p>The 200 most recent unpaid rounds (23 Nov to 3 Dec 2026) and all 17 failed rounds since 10 Oct 2026, read from the back office. A fixed snapshot: for current reports by game, see <a href="/issues">Issues</a>.</p></div>
+  <div class="page-head"><h1>How much the assistant can do alone</h1><p>Every answer the assistant prepares is checked by a person first. This counts what the person did with it, by kind of request, so the team can see where answers are already sent as they are and where they still need work.</p></div>
+  <div class="card" id="review"><p class="small muted">Loading…</p></div>
+  <div class="page-head" style="margin-top:40px"><span class="eyebrow">Snapshot, 3 Dec 2026 · not updated</span><h2 style="font-size:1.6rem">Where rounds go wrong</h2><p>The 200 most recent unpaid rounds (23 Nov to 3 Dec 2026) and all 17 failed rounds since 10 Oct 2026, read from the back office. A fixed snapshot: for current reports by game, see <a href="/issues">Issues</a>.</p></div>
   <div class="grid g4" id="kpis"></div>
   <div class="grid g2" style="margin-top:16px">
     <div class="card"><h2>Unpaid rounds by wallet</h2><p class="small" style="margin-bottom:14px">Bar: all unpaid rounds. Right: rounds where a win was refused.</p><div id="wallets"></div></div>
@@ -17,7 +19,34 @@
 </main>
 <script src="/assets/data.js"></script>
 <script>
-KS.gate(()=>{});
+const NAMES={faq_draft:"Question answered from the knowledge base",question:"Question the knowledge base doesn't cover",win_refused:"Win not credited",settled_check:"Round paid, operator disputes it",auto_closed:"Round closed at 0 with no play",change:"Configuration change",incident:"Game down or failing",manual_check:"Round search by player and time",failed:"Bet not taken",open_round:"Round still open",other:"Other request"};
+const NEED=20;
+async function review(){
+  const d=await KS.staffApi({action:"review_stats",days:21});
+  const box=$("#review");
+  if(d.error){box.innerHTML='<div class="alert">'+KS.esc(d.error)+"</div>";return;}
+  const never=new Set(d.never||[]),auto=new Set(d.auto||[]);
+  const rows=(d.categories||[]).map(c=>({...c,n:c.unchanged+c.edited+c.discarded}));
+  for(const k of ["faq_draft","win_refused","change","incident"])if(!rows.some(r=>r.kind===k))rows.push({kind:k,unchanged:0,edited:0,discarded:0,n:0});
+  rows.sort((a,b)=>(never.has(a.kind)-never.has(b.kind))||(b.n-a.n));
+  const status=r=>{
+    if(never.has(r.kind))return '<span class="small">Always checked by a person</span>';
+    if(r.kind!=="faq_draft")return '<span class="small muted">Not eligible yet</span>';
+    if(auto.has("kb_answer"))return "<b>Sent automatically</b>";
+    if(r.edited+r.discarded>0)return '<span class="small">Not yet: '+(r.edited+r.discarded)+" changed in "+d.days+" days</span>";
+    if(r.n<NEED)return '<span class="small">Not yet: '+(NEED-r.n)+" more needed</span>";
+    return "<b>Ready to switch on</b>";
+  };
+  const pct=(a,n)=>n?Math.round(a/n*100)+"%":"·";
+  const sent=Object.entries(d.auto_sent||{}).sort((a,b)=>b[1]-a[1]);
+  box.innerHTML='<h2>Last '+d.days+' days</h2><p class="small" style="margin:4px 0 14px">Sent as they are counts answers a person approved without changing a word. A kind of request can only answer on its own after '+NEED+' answers in a row went out unchanged; money, settings and outages are always checked by a person.</p>'
+    +'<div class="tscroll"><table class="tt"><thead><tr><th scope="col" style="width:38%">Kind of request</th><th scope="col">Checked</th><th scope="col">Sent as they are</th><th scope="col">Changed</th><th scope="col">Dropped</th><th scope="col" style="text-align:right">Answers alone</th></tr></thead><tbody>'
+    +rows.map(r=>"<tr><td>"+KS.esc(NAMES[r.kind]||r.kind)+"</td><td>"+r.n+"</td><td>"+r.unchanged+' <span class="small muted">'+pct(r.unchanged,r.n)+"</span></td><td>"+r.edited+"</td><td>"+r.discarded+'</td><td style="text-align:right">'+status(r)+"</td></tr>").join("")
+    +"</tbody></table></div>"
+    +(rows.every(r=>!r.n)?'<p class="small muted" style="margin-top:10px">Counting started on 22 Dec 2026. Nothing checked yet.</p>':"")
+    +'<p class="small" style="margin-top:14px">Already sent without a person, because they rest on round data or the game sheet and pass the number check: '+(sent.length?sent.map(e=>KS.esc(e[0])+" "+e[1]).join(", "):"none in this period")+".</p>";
+}
+KS.gate(review);
 const T=KS.TOTALS,$=KS.$;
 $("#kpis").innerHTML=[[T.unpaid,"unpaid rounds"],[T.refusedWins,"wins refused"],[T.losses,"losses, nothing owed"],[T.failedSince10Oct,"failed rounds since 10 Oct"]].map(k=>'<div class="card stat"><div class="n">'+k[0]+'</div><div class="l">'+k[1]+"</div></div>").join("");
 const bar=(label,v,max,right)=>'<div style="display:grid;grid-template-columns:minmax(90px,170px) 1fr 64px;gap:10px;align-items:center;margin:9px 0"><span class="small">'+label+'</span><div style="height:8px;border-radius:99px;background:var(--soft);overflow:hidden"><i style="display:block;height:100%;width:'+(v/max*100)+'%;background:var(--grad)"></i></div><span class="small" style="text-align:right">'+right+"</span></div>";
